@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}ActUp-DB{% endblock %}</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <style>
+        :root {
+            --bg: #0f1117;
+            --surface: #1a1d27;
+            --surface2: #232733;
+            --border: #2d3140;
+            --text: #e4e6ed;
+            --text-dim: #8b8fa3;
+            --accent: #6c8aff;
+            --accent-dim: #4a62c4;
+            --green: #4ade80;
+            --yellow: #facc15;
+            --red: #f87171;
+            --orange: #fb923c;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); line-height: 1.6; }
+        a { color: var(--accent); text-decoration: none; }
+        a:hover { text-decoration: underline; }
+
+        .layout { display: flex; min-height: 100vh; }
+        .sidebar { width: 220px; background: var(--surface); border-right: 1px solid var(--border); padding: 1.5rem 0; position: fixed; height: 100vh; overflow-y: auto; }
+        .sidebar h1 { font-size: 1.2rem; padding: 0 1.2rem 1rem; border-bottom: 1px solid var(--border); margin-bottom: 0.5rem; }
+        .sidebar h1 span { color: var(--accent); }
+        .sidebar .version { font-size: 0.65rem; color: var(--text-dim); font-weight: normal; }
+        .sidebar nav a { display: flex; align-items: center; gap: 0.6rem; padding: 0.6rem 1.2rem; color: var(--text-dim); font-size: 0.9rem; transition: all 0.15s; }
+        .sidebar nav a:hover, .sidebar nav a.active { background: var(--surface2); color: var(--text); text-decoration: none; }
+        .sidebar nav a i { width: 18px; text-align: center; }
+        .sidebar .sep { border-top: 1px solid var(--border); margin: 0.5rem 0; }
+        .main { margin-left: 220px; flex: 1; padding: 2rem; max-width: 1200px; }
+        .main.full-width { max-width: none; }
+
+        .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; margin-bottom: 2rem; }
+        .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.2rem; }
+        .card .label { font-size: 0.8rem; color: var(--text-dim); text-transform: uppercase; letter-spacing: 0.05em; }
+        .card .value { font-size: 1.8rem; font-weight: 700; margin-top: 0.3rem; }
+        .card .value.green { color: var(--green); }
+        .card .value.yellow { color: var(--yellow); }
+        .card .value.accent { color: var(--accent); }
+
+        table { width: 100%; border-collapse: collapse; background: var(--surface); border-radius: 10px; overflow: hidden; }
+        thead th { background: var(--surface2); padding: 0.7rem 1rem; text-align: left; font-size: 0.8rem; text-transform: uppercase; color: var(--text-dim); letter-spacing: 0.05em; }
+        tbody td { padding: 0.6rem 1rem; border-top: 1px solid var(--border); font-size: 0.9rem; }
+        tbody tr:hover { background: var(--surface2); }
+
+        .badge { display: inline-block; padding: 0.15rem 0.5rem; border-radius: 4px; font-size: 0.75rem; font-weight: 600; }
+        .badge-green { background: rgba(74,222,128,0.15); color: var(--green); }
+        .badge-yellow { background: rgba(250,204,21,0.15); color: var(--yellow); }
+        .badge-red { background: rgba(248,113,113,0.15); color: var(--red); }
+        .badge-blue { background: rgba(108,138,255,0.15); color: var(--accent); }
+        .badge-dim { background: rgba(139,143,163,0.15); color: var(--text-dim); }
+
+        .form-row { display: flex; gap: 0.8rem; margin-bottom: 1rem; align-items: end; flex-wrap: wrap; }
+        label { display: block; font-size: 0.8rem; color: var(--text-dim); margin-bottom: 0.3rem; }
+        input, select, textarea { background: var(--surface2); border: 1px solid var(--border); color: var(--text); padding: 0.5rem 0.8rem; border-radius: 6px; font-size: 0.9rem; font-family: inherit; }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); }
+        textarea { width: 100%; min-height: 200px; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 0.85rem; }
+
+        .btn { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.5rem 1rem; border-radius: 6px; font-size: 0.85rem; font-weight: 600; border: none; cursor: pointer; transition: all 0.15s; }
+        .btn-primary { background: var(--accent); color: white; }
+        .btn-primary:hover { background: var(--accent-dim); }
+        .btn-success { background: var(--green); color: #111; }
+        .btn-danger { background: var(--red); color: white; }
+        .btn-outline { background: transparent; border: 1px solid var(--border); color: var(--text-dim); }
+        .btn-outline:hover { border-color: var(--accent); color: var(--text); }
+        .btn-sm { padding: 0.3rem 0.6rem; font-size: 0.8rem; }
+
+        .alert { padding: 0.8rem 1rem; border-radius: 8px; margin-bottom: 1rem; font-size: 0.9rem; }
+        .alert-success { background: rgba(74,222,128,0.1); border: 1px solid rgba(74,222,128,0.3); color: var(--green); }
+        .alert-warning { background: rgba(250,204,21,0.1); border: 1px solid rgba(250,204,21,0.3); color: var(--yellow); }
+        .alert-error { background: rgba(248,113,113,0.1); border: 1px solid rgba(248,113,113,0.3); color: var(--red); }
+        .alert-info { background: rgba(108,138,255,0.1); border: 1px solid rgba(108,138,255,0.3); color: var(--accent); }
+
+        .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 1.2rem; }
+        .section-header h2 { font-size: 1.3rem; }
+
+        .runner-live { display: flex; align-items: center; gap: 0.5rem; padding: 0.6rem 1rem; background: rgba(74,222,128,0.1); border: 1px solid rgba(74,222,128,0.2); border-radius: 8px; margin-bottom: 1.5rem; }
+        .runner-live .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+        .filters { display: flex; gap: 0.5rem; margin-bottom: 1rem; flex-wrap: wrap; }
+        .filters a { padding: 0.3rem 0.8rem; border-radius: 4px; font-size: 0.85rem; color: var(--text-dim); }
+        .filters a:hover { background: var(--surface2); text-decoration: none; }
+        .filters a.active { background: var(--accent); color: white; }
+
+        .mt-1 { margin-top: 0.5rem; }
+        .mt-2 { margin-top: 1rem; }
+        .mb-2 { margin-bottom: 1rem; }
+        .text-dim { color: var(--text-dim); }
+        .text-sm { font-size: 0.85rem; }
+        .mono { font-family: 'SF Mono', 'Fira Code', monospace; }
+        .truncate { max-width: 300px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    </style>
+</head>
+<body>
+    <div class="layout">
+        <aside class="sidebar">
+            <h1><span>ActUp</span>-DB <span class="version">v2</span></h1>
+            <nav>
+                <a href="/" class="{{ 'active' if active_page == 'dashboard' }}"><i class="fas fa-chart-line"></i> Dashboard</a>
+                <a href="/seeds" class="{{ 'active' if active_page == 'seeds' }}"><i class="fas fa-seedling"></i> Seeds</a>
+                <a href="/sources" class="{{ 'active' if active_page == 'sources' }}"><i class="fas fa-globe"></i> Sources</a>
+                <a href="/candidates" class="{{ 'active' if active_page == 'candidates' }}"><i class="fas fa-inbox"></i> Candidates</a>
+                <a href="/queries" class="{{ 'active' if active_page == 'queries' }}"><i class="fas fa-search"></i> Requêtes</a>
+                <a href="/runs" class="{{ 'active' if active_page == 'runs' }}"><i class="fas fa-play-circle"></i> Runs</a>
+                <a href="/review" class="{{ 'active' if active_page == 'review' }}"><i class="fas fa-check-double"></i> Review</a>
+                <div class="sep"></div>
+                <a href="/acteurs" class="{{ 'active' if active_page == 'acteurs' }}"><i class="fas fa-users"></i> Acteurs</a>
+                <a href="/initiatives" class="{{ 'active' if active_page == 'initiatives' }}"><i class="fas fa-lightbulb"></i> Initiatives</a>
+                <a href="/relations" class="{{ 'active' if active_page == 'relations' }}"><i class="fas fa-link"></i> Relations</a>
+                <a href="/lieux" class="{{ 'active' if active_page == 'lieux' }}"><i class="fas fa-map-marked-alt"></i> Lieux</a>
+                <a href="/graph" class="{{ 'active' if active_page == 'graph' }}"><i class="fas fa-project-diagram"></i> Graphe</a>
+                <a href="/globe" class="{{ 'active' if active_page == 'globe' }}"><i class="fas fa-earth-africa"></i> Globe</a>
+            </nav>
+        </aside>
+        <main class="main {% block main_class %}{% endblock %}">
+            {% for f in flashes %}
+            <div class="alert alert-{{ f.category }}">{{ f.message }}</div>
+            {% endfor %}
+
+            <div id="runner-status" class="runner-live" style="display:none;"></div>
+
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <script>
+        function pollRunnerStatus() {
+            fetch('/api/status')
+                .then(r => r.json())
+                .then(data => {
+                    const el = document.getElementById('runner-status');
+                    if (!el) return;
+                    if (data.running) {
+                        const s = data.stats;
+                        el.innerHTML = `
+                            <div class="dot"></div>
+                            <span>Run #${data.run_id} en cours —
+                            ${s.pages_scraped} pages, ${s.pages_extracted} extractions,
+                            ${s.api_calls} appels API, ${s.tokens_used.toLocaleString()} tokens
+                            (${Math.floor(s.elapsed_seconds/60)}min)</span>
+                        `;
+                        el.style.display = 'flex';
+                    } else {
+                        el.style.display = 'none';
+                    }
+                })
+                .catch(() => {});
+        }
+        setInterval(pollRunnerStatus, 3000);
+        pollRunnerStatus();
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

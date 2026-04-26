@@ -1,0 +1,888 @@
+{% extends "base.html" %}
+{% block title %}Graphe — ActUp-DB{% endblock %}
+{% block main_class %}full-width{% endblock %}
+
+{% block content %}
+<style>
+    /* ── Layout ── */
+    .graph-container {
+        position: relative;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        overflow: hidden;
+        height: calc(100vh - 120px);
+    }
+    #sigma-container {
+        width: 100%;
+        height: 100%;
+    }
+
+    /* ── Panneau de contrôle ── */
+    .graph-controls {
+        position: absolute;
+        top: 12px;
+        left: 12px;
+        z-index: 10;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 12px;
+        min-width: 220px;
+        max-height: calc(100% - 24px);
+        overflow-y: auto;
+        font-size: 0.85rem;
+    }
+    .graph-controls h3 {
+        font-size: 0.75rem;
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        color: var(--text-dim);
+        margin: 10px 0 6px;
+    }
+    .graph-controls h3:first-child { margin-top: 0; }
+
+    .ctrl-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 4px;
+    }
+    .ctrl-row label {
+        margin: 0;
+        font-size: 0.82rem;
+        color: var(--text);
+        cursor: pointer;
+        user-select: none;
+    }
+    .ctrl-row input[type="checkbox"] {
+        accent-color: var(--accent);
+        cursor: pointer;
+    }
+
+    .graph-controls input[type="text"] {
+        width: 100%;
+        padding: 5px 8px;
+        font-size: 0.82rem;
+        margin-bottom: 6px;
+    }
+
+    /* ── Légende ── */
+    .legend-dot {
+        display: inline-block;
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        margin-right: 4px;
+        vertical-align: middle;
+    }
+    .legend-line {
+        display: inline-block;
+        width: 16px;
+        height: 2px;
+        margin-right: 4px;
+        vertical-align: middle;
+    }
+
+    /* ── Stats bar ── */
+    .graph-stats {
+        position: absolute;
+        bottom: 12px;
+        left: 12px;
+        z-index: 10;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 6px 12px;
+        font-size: 0.78rem;
+        color: var(--text-dim);
+        display: flex;
+        gap: 14px;
+    }
+    .graph-stats span strong {
+        color: var(--text);
+    }
+
+    /* ── Info panel (click) ── */
+    .node-info {
+        position: absolute;
+        top: 12px;
+        right: 12px;
+        z-index: 10;
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 14px;
+        width: 280px;
+        max-height: calc(100% - 24px);
+        overflow-y: auto;
+        display: none;
+        font-size: 0.85rem;
+    }
+    .node-info .ni-close {
+        position: absolute;
+        top: 8px;
+        right: 10px;
+        cursor: pointer;
+        color: var(--text-dim);
+        font-size: 1rem;
+    }
+    .node-info .ni-close:hover { color: var(--text); }
+    .node-info h4 {
+        margin: 0 0 6px;
+        font-size: 1rem;
+        padding-right: 20px;
+    }
+    .node-info .ni-type {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-size: 0.72rem;
+        font-weight: 600;
+        margin-bottom: 8px;
+    }
+    .node-info .ni-field {
+        margin-bottom: 4px;
+    }
+    .node-info .ni-label {
+        color: var(--text-dim);
+        font-size: 0.78rem;
+    }
+    .node-info .ni-value {
+        color: var(--text);
+    }
+    .node-info a.ni-link {
+        display: inline-block;
+        margin-top: 8px;
+        font-size: 0.82rem;
+    }
+
+    /* ── Loading ── */
+    .graph-loading {
+        position: absolute;
+        inset: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--surface);
+        z-index: 20;
+        font-size: 0.95rem;
+        color: var(--text-dim);
+    }
+    .graph-loading .spinner {
+        width: 22px;
+        height: 22px;
+        border: 2px solid var(--border);
+        border-top-color: var(--accent);
+        border-radius: 50%;
+        animation: spin 0.8s linear infinite;
+        margin-right: 10px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+
+<div class="section-header">
+    <h2><i class="fas fa-project-diagram"></i> Graphe de connaissances</h2>
+</div>
+
+<div class="graph-container">
+    <!-- Loading -->
+    <div class="graph-loading" id="graph-loading">
+        <div class="spinner"></div> Chargement du graphe...
+    </div>
+
+    <!-- Sigma canvas -->
+    <div id="sigma-container"></div>
+
+    <!-- Contrôles -->
+    <div class="graph-controls" id="graph-controls">
+        <h3>Recherche</h3>
+        <input type="text" id="search-input" placeholder="Filtrer par nom...">
+
+        <h3>Nœuds</h3>
+        <div class="ctrl-row">
+            <input type="checkbox" id="show-acteurs" checked>
+            <label for="show-acteurs"><span class="legend-dot" style="background:#6c8aff"></span> Acteurs</label>
+        </div>
+        <div class="ctrl-row">
+            <input type="checkbox" id="show-initiatives" checked>
+            <label for="show-initiatives"><span class="legend-dot" style="background:#4ade80"></span> Initiatives</label>
+        </div>
+        <div class="ctrl-row">
+            <input type="checkbox" id="show-pays" checked>
+            <label for="show-pays"><span class="legend-dot" style="background:#facc15"></span> Pays</label>
+        </div>
+        <div class="ctrl-row">
+            <input type="checkbox" id="show-sous-regions" checked>
+            <label for="show-sous-regions"><span class="legend-dot" style="background:#fb923c"></span> Sous-régions</label>
+        </div>
+        <div class="ctrl-row">
+            <input type="checkbox" id="show-continents" checked>
+            <label for="show-continents"><span class="legend-dot" style="background:#f87171"></span> Continents</label>
+        </div>
+
+        <h3>Types d'acteur</h3>
+        <div id="acteur-type-filters"></div>
+
+        <h3>Relations</h3>
+        <div id="relation-type-filters"></div>
+
+        <h3>Légende relations</h3>
+        <div id="relation-legend"></div>
+    </div>
+
+    <!-- Détails nœud -->
+    <div class="node-info" id="node-info">
+        <span class="ni-close" id="ni-close">&times;</span>
+        <div id="ni-content"></div>
+    </div>
+
+    <!-- Stats -->
+    <div class="graph-stats" id="graph-stats"></div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<!-- Graphology core -->
+<script src="https://cdn.jsdelivr.net/npm/graphology@0.25.4/dist/graphology.umd.min.js"></script>
+<!-- Sigma.js v2 -->
+<script src="https://cdn.jsdelivr.net/npm/sigma@2.4.0/build/sigma.min.js"></script>
+
+<script>
+(function() {
+    "use strict";
+
+    // ══════════════════════════════════════════════════════════
+    //  COULEURS & CONFIG
+    // ══════════════════════════════════════════════════════════
+
+    const COLORS = {
+        // Nœuds par entity_type
+        node: {
+            acteur:      "#6c8aff",
+            initiative:  "#4ade80",
+            pays:        "#facc15",
+            sous_region: "#fb923c",
+            continent:   "#f87171",
+        },
+        // Sous-types acteur
+        acteur_type: {
+            association:  "#6c8aff",
+            coopérative:  "#38bdf8",
+            réseau:       "#a78bfa",
+            fondation:    "#f472b6",
+            mouvement:    "#fb923c",
+            institution:  "#94a3b8",
+            bailleur:     "#f87171",
+            inconnu:      "#64748b",
+        },
+        // Relations
+        relation: {
+            porteur:        "#4ade80",
+            financeur:      "#facc15",
+            partenaire:     "#6c8aff",
+            membre_reseau:  "#a78bfa",
+            beneficiaire:   "#38bdf8",
+            issu_de:        "#fb923c",
+            complementaire: "#f472b6",
+            similaire:      "#94a3b8",
+            tutelle:        "#f87171",
+            sous_traitant:  "#e879f9",
+            siège:          "#facc1566",
+            localisation:   "#facc1544",
+            hiérarchie:     "#8b8fa366",
+            groupe:         "#e879f966",
+        },
+    };
+
+    const NODE_SIZES = { acteur: 8, initiative: 6, pays: 10, sous_region: 12, continent: 14 };
+
+    // ══════════════════════════════════════════════════════════
+    //  ÉTAT GLOBAL
+    // ══════════════════════════════════════════════════════════
+
+    let graph, renderer;
+    let graphData = null;  // données brutes de l'API
+    let hoveredNode = null;
+    let selectedNode = null;
+
+    // Filtres
+    const filters = {
+        showActeurs: true,
+        showInitiatives: true,
+        showPays: true,
+        showSousRegions: true,
+        showContinents: true,
+        acteurTypes: {},     // type → true/false
+        relationTypes: {},   // type_lien → true/false
+        searchQuery: "",
+    };
+
+    // ══════════════════════════════════════════════════════════
+    //  CHARGEMENT DONNÉES
+    // ══════════════════════════════════════════════════════════
+
+    async function loadGraph() {
+        const resp = await fetch("/api/graph");
+        if (!resp.ok) throw new Error("Erreur chargement /api/graph");
+        return resp.json();
+    }
+
+    // ══════════════════════════════════════════════════════════
+    //  CONSTRUCTION DU GRAPHE
+    // ══════════════════════════════════════════════════════════
+
+    function buildGraph(data) {
+        graphData = data;
+        graph = new graphology.Graph({ multi: true, type: "directed" });
+
+        // ── Nœuds ──
+        for (const n of data.nodes) {
+            const etype = n.type;           // acteur | initiative | pays
+            const atype = (n.attributes && n.attributes.acteur_type) || "inconnu";
+            const color = etype === "acteur"
+                ? (COLORS.acteur_type[atype] || COLORS.node.acteur)
+                : COLORS.node[etype] || "#64748b";
+            const size = NODE_SIZES[etype] || 6;
+
+            // Éviter les doublons (un même lieu_id pourrait apparaître via plusieurs chemins)
+            if (graph.hasNode(n.key)) continue;
+
+            graph.addNode(n.key, {
+                label: n.label,
+                size: size,
+                color: color,
+                // Positions aléatoires initiales (sera arrangé par FA2)
+                x: Math.random() * 100,
+                y: Math.random() * 100,
+                // Métadonnées custom
+                _entityType: etype,
+                _acteurType: atype,
+                _attrs: n.attributes || {},
+            });
+        }
+
+        // ── Arêtes ──
+        for (const e of data.edges) {
+            // Vérifier que source et target existent
+            if (!graph.hasNode(e.source) || !graph.hasNode(e.target)) continue;
+            const typeLien = (e.attributes && e.attributes.type_lien) || "";
+            const edgeColor = COLORS.relation[typeLien] || "#4a5568";
+            graph.addEdge(e.source, e.target, {
+                label: typeLien,
+                color: edgeColor,
+                size: (typeLien === "siège" || typeLien === "localisation" || typeLien === "hiérarchie" || typeLien === "groupe") ? 0.5 : 1.2,
+                type: "arrow",
+                _typeLien: typeLien,
+                _key: e.key,
+            });
+        }
+
+        return graph;
+    }
+
+    // ══════════════════════════════════════════════════════════
+    //  LAYOUT Force-Directed (intégré, pas de dépendance externe)
+    // ══════════════════════════════════════════════════════════
+
+    function runLayout(g) {
+        const nodes = g.nodes();
+        const n = nodes.length;
+        if (n === 0) return;
+
+        // Paramètres
+        const ITERATIONS = Math.min(300, 100 + n);
+        const REPULSION = 600;
+        const ATTRACTION = 0.006;
+        const GRAVITY = 0.5;
+        const MAX_DISPLACEMENT = 10;
+
+        // Initialisation en spirale (meilleure convergence qu'aléatoire)
+        const golden = (1 + Math.sqrt(5)) / 2;
+        nodes.forEach((node, idx) => {
+            const r = Math.sqrt(idx + 1) * 8;
+            const theta = idx * 2 * Math.PI / golden;
+            g.setNodeAttribute(node, "x", r * Math.cos(theta));
+            g.setNodeAttribute(node, "y", r * Math.sin(theta));
+        });
+
+        // Index pour accès rapide
+        const posX = new Float64Array(n);
+        const posY = new Float64Array(n);
+        const forceX = new Float64Array(n);
+        const forceY = new Float64Array(n);
+        const nodeIndex = {};
+        nodes.forEach((node, i) => {
+            nodeIndex[node] = i;
+            posX[i] = g.getNodeAttribute(node, "x");
+            posY[i] = g.getNodeAttribute(node, "y");
+        });
+
+        // Pré-calcul des arêtes
+        const edgeList = [];
+        g.forEachEdge((edge, attrs, source, target) => {
+            const si = nodeIndex[source];
+            const ti = nodeIndex[target];
+            if (si !== undefined && ti !== undefined && si !== ti) {
+                edgeList.push([si, ti]);
+            }
+        });
+
+        for (let iter = 0; iter < ITERATIONS; iter++) {
+            // Température décroissante
+            const temp = 1.0 - iter / ITERATIONS;
+            const maxDisp = MAX_DISPLACEMENT * temp;
+
+            // Reset forces
+            forceX.fill(0);
+            forceY.fill(0);
+
+            // ── Répulsion (tous les nœuds) ──
+            for (let i = 0; i < n; i++) {
+                for (let j = i + 1; j < n; j++) {
+                    const dx = posX[i] - posX[j];
+                    const dy = posY[i] - posY[j];
+                    const distSq = dx * dx + dy * dy + 0.01;
+                    const force = REPULSION / distSq;
+                    const fx = dx * force / Math.sqrt(distSq);
+                    const fy = dy * force / Math.sqrt(distSq);
+                    forceX[i] += fx;
+                    forceY[i] += fy;
+                    forceX[j] -= fx;
+                    forceY[j] -= fy;
+                }
+            }
+
+            // ── Attraction (arêtes) ──
+            for (const [si, ti] of edgeList) {
+                const dx = posX[ti] - posX[si];
+                const dy = posY[ti] - posY[si];
+                const dist = Math.sqrt(dx * dx + dy * dy) + 0.01;
+                const force = dist * ATTRACTION;
+                forceX[si] += dx * force;
+                forceY[si] += dy * force;
+                forceX[ti] -= dx * force;
+                forceY[ti] -= dy * force;
+            }
+
+            // ── Gravité vers le centre ──
+            for (let i = 0; i < n; i++) {
+                forceX[i] -= posX[i] * GRAVITY * 0.01;
+                forceY[i] -= posY[i] * GRAVITY * 0.01;
+            }
+
+            // ── Appliquer les forces avec limite de déplacement ──
+            for (let i = 0; i < n; i++) {
+                const fLen = Math.sqrt(forceX[i] * forceX[i] + forceY[i] * forceY[i]) + 0.01;
+                const capped = Math.min(fLen, maxDisp);
+                posX[i] += (forceX[i] / fLen) * capped;
+                posY[i] += (forceY[i] / fLen) * capped;
+            }
+        }
+
+        // Écrire les positions finales dans le graphe
+        nodes.forEach((node, i) => {
+            g.setNodeAttribute(node, "x", posX[i]);
+            g.setNodeAttribute(node, "y", posY[i]);
+        });
+    }
+
+    // ══════════════════════════════════════════════════════════
+    //  RENDU SIGMA
+    // ══════════════════════════════════════════════════════════
+
+    function initSigma(g) {
+        const container = document.getElementById("sigma-container");
+
+        renderer = new Sigma(g, container, {
+            renderLabels: true,
+            renderEdgeLabels: false,
+            labelSize: 12,
+            labelWeight: "bold",
+            labelColor: { color: "#e4e6ed" },
+            labelFont: "-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif",
+            stagePadding: 40,
+            defaultEdgeType: "arrow",
+            edgeLabelSize: 9,
+            // Réduction des nœuds
+            nodeReducer: nodeReducer,
+            edgeReducer: edgeReducer,
+        });
+
+        // ── Événements ──
+        renderer.on("enterNode", ({ node }) => {
+            hoveredNode = node;
+            renderer.refresh();
+        });
+        renderer.on("leaveNode", () => {
+            hoveredNode = null;
+            renderer.refresh();
+        });
+        renderer.on("clickNode", ({ node }) => {
+            selectedNode = node;
+            showNodeInfo(node);
+            renderer.refresh();
+        });
+        renderer.on("clickStage", () => {
+            selectedNode = null;
+            hideNodeInfo();
+            renderer.refresh();
+        });
+
+        return renderer;
+    }
+
+    // ══════════════════════════════════════════════════════════
+    //  REDUCERS (filtrage visuel)
+    // ══════════════════════════════════════════════════════════
+
+    function nodeReducer(node, data) {
+        const res = { ...data };
+        const etype = graph.getNodeAttribute(node, "_entityType");
+        const atype = graph.getNodeAttribute(node, "_acteurType");
+
+        // ── Filtres de type ──
+        let hidden = false;
+        if (etype === "acteur" && !filters.showActeurs) hidden = true;
+        if (etype === "initiative" && !filters.showInitiatives) hidden = true;
+        if (etype === "pays" && !filters.showPays) hidden = true;
+        if (etype === "sous_region" && !filters.showSousRegions) hidden = true;
+        if (etype === "continent" && !filters.showContinents) hidden = true;
+        if (etype === "acteur" && filters.acteurTypes[atype] === false) hidden = true;
+
+        // ── Recherche ──
+        if (filters.searchQuery) {
+            const q = filters.searchQuery.toLowerCase();
+            const label = (data.label || "").toLowerCase();
+            if (!label.includes(q)) {
+                // Si pas dans la recherche et pas voisin d'un résultat, atténuer
+                if (!isNeighborOfSearch(node, q)) {
+                    res.color = "#2d3140";
+                    res.label = "";
+                    res.zIndex = 0;
+                } else {
+                    res.zIndex = 1;
+                }
+            } else {
+                res.zIndex = 2;
+                res.size = data.size * 1.4;
+                res.highlighted = true;
+            }
+        }
+
+        // ── Hover / sélection ──
+        if (hoveredNode || selectedNode) {
+            const focusNode = selectedNode || hoveredNode;
+            if (node === focusNode) {
+                res.highlighted = true;
+                res.zIndex = 2;
+            } else if (graph.hasEdge(focusNode, node) || graph.hasEdge(node, focusNode)) {
+                res.zIndex = 1;
+            } else {
+                res.color = dimColor(data.color);
+                res.label = "";
+                res.zIndex = 0;
+            }
+        }
+
+        if (hidden) {
+            res.hidden = true;
+        }
+
+        return res;
+    }
+
+    function edgeReducer(edge, data) {
+        const res = { ...data };
+        const typeLien = graph.getEdgeAttribute(edge, "_typeLien");
+
+        // Filtre par type de relation
+        if (filters.relationTypes[typeLien] === false) {
+            res.hidden = true;
+            return res;
+        }
+
+        // Vérifier si source/target sont cachés
+        const src = graph.source(edge);
+        const tgt = graph.target(edge);
+        const srcType = graph.getNodeAttribute(src, "_entityType");
+        const tgtType = graph.getNodeAttribute(tgt, "_entityType");
+        const srcAType = graph.getNodeAttribute(src, "_acteurType");
+        const tgtAType = graph.getNodeAttribute(tgt, "_acteurType");
+
+        const typeVisible = (t) => {
+            if (t === "acteur") return filters.showActeurs;
+            if (t === "initiative") return filters.showInitiatives;
+            if (t === "pays") return filters.showPays;
+            if (t === "sous_region") return filters.showSousRegions;
+            if (t === "continent") return filters.showContinents;
+            return true;
+        };
+        if (!typeVisible(srcType) || !typeVisible(tgtType)) { res.hidden = true; return res; }
+        if (srcType === "acteur" && filters.acteurTypes[srcAType] === false) { res.hidden = true; return res; }
+        if (tgtType === "acteur" && filters.acteurTypes[tgtAType] === false) { res.hidden = true; return res; }
+
+        // Hover / sélection
+        if (hoveredNode || selectedNode) {
+            const focusNode = selectedNode || hoveredNode;
+            if (src !== focusNode && tgt !== focusNode) {
+                res.color = "#1a1d2788";
+                res.size = 0.3;
+            } else {
+                res.size = 2;
+            }
+        }
+
+        return res;
+    }
+
+    // ══════════════════════════════════════════════════════════
+    //  HELPERS
+    // ══════════════════════════════════════════════════════════
+
+    function dimColor(hex) {
+        // Retourne une version très atténuée de la couleur
+        return hex ? hex.slice(0, 7) + "22" : "#2d314022";
+    }
+
+    function isNeighborOfSearch(node, q) {
+        const neighbors = graph.neighbors(node);
+        return neighbors.some(n => {
+            const label = (graph.getNodeAttribute(n, "label") || "").toLowerCase();
+            return label.includes(q);
+        });
+    }
+
+    // ══════════════════════════════════════════════════════════
+    //  PANNEAU D'INFO (clic nœud)
+    // ══════════════════════════════════════════════════════════
+
+    function showNodeInfo(nodeKey) {
+        const panel = document.getElementById("node-info");
+        const content = document.getElementById("ni-content");
+        const attrs = graph.getNodeAttribute(nodeKey, "_attrs") || {};
+        const etype = graph.getNodeAttribute(nodeKey, "_entityType");
+        const label = graph.getNodeAttribute(nodeKey, "label");
+        const color = graph.getNodeAttribute(nodeKey, "color");
+
+        let html = `<h4>${esc(label)}</h4>`;
+
+        // Badge de type
+        const typeLabels = { acteur: "Acteur", initiative: "Initiative", pays: "Pays", sous_region: "Sous-région", continent: "Continent" };
+        html += `<span class="ni-type" style="background:${color}22;color:${color}">${typeLabels[etype] || etype}`;
+        if (etype === "acteur" && attrs.acteur_type) {
+            html += ` — ${esc(attrs.acteur_type)}`;
+        }
+        html += `</span>`;
+
+        if (attrs.pays) {
+            html += field("Pays", attrs.pays);
+        }
+        if (attrs.tags_pays && attrs.tags_pays.length) {
+            html += field("Pays d'intervention", attrs.tags_pays.join(", "));
+        }
+        if (attrs.statut) {
+            html += field("Statut", attrs.statut);
+        }
+        if (attrs.acteur_nom) {
+            html += field("Acteur porteur", attrs.acteur_nom);
+        }
+        if (attrs.description) {
+            html += field("Description", attrs.description);
+        }
+
+        // Relations du nœud
+        const edges = graph.edges(nodeKey);
+        if (edges.length > 0) {
+            const rels = [];
+            for (const e of edges) {
+                const tl = graph.getEdgeAttribute(e, "_typeLien") || "";
+                if (tl === "siège" || tl === "localisation") continue;
+                const src = graph.source(e);
+                const tgt = graph.target(e);
+                const other = src === nodeKey ? tgt : src;
+                const otherLabel = graph.getNodeAttribute(other, "label");
+                const dir = src === nodeKey ? "→" : "←";
+                rels.push(`${dir} <strong>${esc(tl)}</strong> ${esc(otherLabel)}`);
+            }
+            if (rels.length) {
+                html += `<div class="ni-field" style="margin-top:10px">
+                    <div class="ni-label">Relations (${rels.length})</div>
+                    <div class="ni-value" style="font-size:0.8rem;line-height:1.6">${rels.join("<br>")}</div>
+                </div>`;
+            }
+        }
+
+        if (attrs.url) {
+            html += `<a class="ni-link" href="${attrs.url}" target="_blank"><i class="fas fa-external-link-alt"></i> Voir la fiche</a>`;
+        }
+
+        content.innerHTML = html;
+        panel.style.display = "block";
+    }
+
+    function hideNodeInfo() {
+        document.getElementById("node-info").style.display = "none";
+    }
+
+    function field(label, value) {
+        return `<div class="ni-field"><span class="ni-label">${label}</span><br><span class="ni-value">${esc(String(value))}</span></div>`;
+    }
+
+    function esc(s) {
+        const d = document.createElement("div");
+        d.textContent = s;
+        return d.innerHTML;
+    }
+
+    // ══════════════════════════════════════════════════════════
+    //  CONTRÔLES & FILTRES
+    // ══════════════════════════════════════════════════════════
+
+    function buildControls(data) {
+        // ── Types d'acteur ──
+        const acteurTypes = new Set();
+        for (const n of data.nodes) {
+            if (n.type === "acteur") {
+                acteurTypes.add((n.attributes && n.attributes.acteur_type) || "inconnu");
+            }
+        }
+        const atContainer = document.getElementById("acteur-type-filters");
+        for (const t of [...acteurTypes].sort()) {
+            filters.acteurTypes[t] = true;
+            const color = COLORS.acteur_type[t] || "#64748b";
+            const id = "at-" + t;
+            atContainer.innerHTML += `
+                <div class="ctrl-row">
+                    <input type="checkbox" id="${id}" checked data-acteur-type="${t}">
+                    <label for="${id}"><span class="legend-dot" style="background:${color}"></span> ${t}</label>
+                </div>`;
+        }
+
+        // ── Types de relation ──
+        const relTypes = new Set();
+        for (const e of data.edges) {
+            if (e.attributes && e.attributes.type_lien) {
+                relTypes.add(e.attributes.type_lien);
+            }
+        }
+        const rtContainer = document.getElementById("relation-type-filters");
+        const rlContainer = document.getElementById("relation-legend");
+        for (const t of [...relTypes].sort()) {
+            filters.relationTypes[t] = true;
+            const color = COLORS.relation[t] || "#4a5568";
+            const id = "rt-" + t;
+            rtContainer.innerHTML += `
+                <div class="ctrl-row">
+                    <input type="checkbox" id="${id}" checked data-relation-type="${t}">
+                    <label for="${id}">${t}</label>
+                </div>`;
+            rlContainer.innerHTML += `
+                <div class="ctrl-row">
+                    <span class="legend-line" style="background:${color}"></span>
+                    <label style="font-size:0.78rem">${t}</label>
+                </div>`;
+        }
+
+        // ── Stats ──
+        const statsEl = document.getElementById("graph-stats");
+        statsEl.innerHTML = `
+            <span><strong>${data.meta.acteurs}</strong> acteurs</span>
+            <span><strong>${data.meta.initiatives}</strong> initiatives</span>
+            <span><strong>${data.meta.pays}</strong> pays</span>
+            <span><strong>${data.meta.lieux || 0}</strong> lieux</span>
+            <span><strong>${data.meta.relations}</strong> relations</span>
+        `;
+    }
+
+    function bindEvents() {
+        // Checkboxes nœuds
+        document.getElementById("show-acteurs").addEventListener("change", e => {
+            filters.showActeurs = e.target.checked;
+            renderer.refresh();
+        });
+        document.getElementById("show-initiatives").addEventListener("change", e => {
+            filters.showInitiatives = e.target.checked;
+            renderer.refresh();
+        });
+        document.getElementById("show-pays").addEventListener("change", e => {
+            filters.showPays = e.target.checked;
+            renderer.refresh();
+        });
+        document.getElementById("show-sous-regions").addEventListener("change", e => {
+            filters.showSousRegions = e.target.checked;
+            renderer.refresh();
+        });
+        document.getElementById("show-continents").addEventListener("change", e => {
+            filters.showContinents = e.target.checked;
+            renderer.refresh();
+        });
+
+        // Checkboxes types d'acteur
+        document.querySelectorAll("[data-acteur-type]").forEach(cb => {
+            cb.addEventListener("change", e => {
+                filters.acteurTypes[e.target.dataset.acteurType] = e.target.checked;
+                renderer.refresh();
+            });
+        });
+
+        // Checkboxes types de relation
+        document.querySelectorAll("[data-relation-type]").forEach(cb => {
+            cb.addEventListener("change", e => {
+                filters.relationTypes[e.target.dataset.relationType] = e.target.checked;
+                renderer.refresh();
+            });
+        });
+
+        // Recherche
+        let searchTimeout;
+        document.getElementById("search-input").addEventListener("input", e => {
+            clearTimeout(searchTimeout);
+            searchTimeout = setTimeout(() => {
+                filters.searchQuery = e.target.value.trim();
+                renderer.refresh();
+            }, 200);
+        });
+
+        // Fermer info panel
+        document.getElementById("ni-close").addEventListener("click", () => {
+            selectedNode = null;
+            hideNodeInfo();
+            renderer.refresh();
+        });
+    }
+
+    // ══════════════════════════════════════════════════════════
+    //  INIT
+    // ══════════════════════════════════════════════════════════
+
+    async function init() {
+        try {
+            const data = await loadGraph();
+
+            if (data.nodes.length === 0) {
+                document.getElementById("graph-loading").innerHTML =
+                    '<span style="color:var(--text-dim)">Aucune donnée à afficher. Lancez un run pour peupler le graphe.</span>';
+                return;
+            }
+
+            buildGraph(data);
+            runLayout(graph);
+            initSigma(graph);
+            buildControls(data);
+            bindEvents();
+
+            // Cacher le loading
+            document.getElementById("graph-loading").style.display = "none";
+
+        } catch (err) {
+            console.error("Erreur graphe:", err);
+            document.getElementById("graph-loading").innerHTML =
+                `<span style="color:var(--red)">Erreur : ${esc(err.message)}</span>`;
+        }
+    }
+
+    init();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Seeds — ActUp-DB{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <h2>Seeds</h2>
+</div>
+
+<div class="card mb-2">
+    <div class="label">Ajouter un seed</div>
+    <form method="post" action="/seeds" class="mt-1">
+        <div class="form-row">
+            <div>
+                <label for="url">URL</label>
+                <input type="url" name="url" id="url" placeholder="https://..." required style="min-width:300px">
+            </div>
+            <div>
+                <label for="notes">Notes</label>
+                <input type="text" name="notes" id="notes" placeholder="Description...">
+            </div>
+            <div>
+                <label for="max_depth">Profondeur max</label>
+                <select name="max_depth" id="max_depth">
+                    <option value="1">1</option>
+                    <option value="2" selected>2</option>
+                    <option value="3">3</option>
+                    <option value="4">4</option>
+                    <option value="5">5</option>
+                </select>
+            </div>
+            <div>
+                <button type="submit" class="btn btn-primary"><i class="fas fa-plus"></i> Ajouter</button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<table>
+    <thead>
+        <tr>
+            <th>#</th>
+            <th>URL</th>
+            <th>Domaine</th>
+            <th>Notes</th>
+            <th>Profondeur</th>
+            <th>Statut</th>
+            <th>Scrapes</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for s in seeds %}
+        <tr>
+            <td>{{ s.id }}</td>
+            <td class="truncate"><a href="{{ s.url }}" target="_blank">{{ s.url }}</a></td>
+            <td>{{ s.domain or '—' }}</td>
+            <td class="text-dim">{{ s.notes or '—' }}</td>
+            <td>{{ s.max_depth or '—' }}</td>
+            <td>
+                {% if s.status == 'active' %}
+                <span class="badge badge-green">{{ s.status }}</span>
+                {% elif s.status == 'pending' %}
+                <span class="badge badge-yellow">{{ s.status }}</span>
+                {% elif s.status == 'disabled' %}
+                <span class="badge badge-red">{{ s.status }}</span>
+                {% else %}
+                <span class="badge badge-dim">{{ s.status or '—' }}</span>
+                {% endif %}
+            </td>
+            <td>{{ s.scrape_count or 0 }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

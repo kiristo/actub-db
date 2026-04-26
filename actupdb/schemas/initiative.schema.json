@@ -1,0 +1,105 @@
+{
+  "$id": "initiative",
+  "title": "Initiative — Projet ou programme",
+  "description": "Action, projet ou programme porté par un acteur du développement local",
+  "fields": {
+    "nom": {
+      "type": "string",
+      "required": true,
+      "hint": "Nom du projet ou programme"
+    },
+    "acteur_nom": {
+      "type": "string",
+      "required": true,
+      "hint": "Nom de l'organisation porteuse (sera relié à la table acteur)"
+    },
+    "statut": {
+      "type": "enum",
+      "values": ["actif", "terminé", "en pause", "inconnu"],
+      "default": "inconnu"
+    },
+    "lieux": {
+      "type": "array[object]",
+      "required": true,
+      "hint": "Zones géographiques d'intervention de l'initiative",
+      "items": {
+        "nom": {
+          "type": "string",
+          "required": true,
+          "hint": "Nom du lieu (pays, ville, région, sous-région)"
+        },
+        "type": {
+          "type": "enum",
+          "values": ["continent", "sous_region", "pays", "region", "ville"],
+          "required": true
+        },
+        "pays": {
+          "type": "string",
+          "hint": "Pays de rattachement (obligatoire si type=ville ou region)"
+        },
+        "role": {
+          "type": "enum",
+          "values": ["intervention"],
+          "default": "intervention",
+          "hint": "Pour les initiatives, le rôle est toujours 'intervention'"
+        }
+      }
+    },
+    "data": {
+      "type": "object",
+      "description": "Champs enrichis stockés en JSON",
+      "fields": {
+        "tags_thematique": {
+          "type": "array[string]",
+          "hint": "Thèmes : eau, semences, microfinance, reforestation..."
+        },
+        "tags_maturite": {
+          "type": "enum",
+          "values": ["émergent", "structuré", "essaimant"]
+        },
+        "tags_approche": {
+          "type": "array[string]",
+          "hint": "communautaire, femmes, jeunes, autochtone..."
+        },
+        "description": {
+          "type": "string",
+          "hint": "Description de l'initiative (2-3 phrases)"
+        },
+        "beneficiaires": {
+          "type": "string",
+          "hint": "Description des bénéficiaires cibles"
+        },
+        "nb_beneficiaires": {
+          "type": "integer",
+          "hint": "Nombre estimé de bénéficiaires"
+        },
+        "modele_eco": {
+          "type": "string",
+          "hint": "Modèle économique de l'initiative"
+        },
+        "besoin_accompagnement": {
+          "type": "string",
+          "hint": "Besoins identifiés en accompagnement"
+        },
+        "financement_actuel": {
+          "type": "string",
+          "hint": "Sources de financement actuelles"
+        },
+        "annee_lancement": {
+          "type": "integer",
+          "hint": "Année de lancement du projet"
+        },
+        "sources": {
+          "type": "array[object]",
+          "auto": true,
+          "hint": "Rempli automatiquement par le scraper"
+        },
+        "site_web": {
+          "type": "string",
+          "format": "url",
+          "hint": "URL de la page ou du site dédié à cette initiative"
+        }
+      }
+    }
+  }
+}

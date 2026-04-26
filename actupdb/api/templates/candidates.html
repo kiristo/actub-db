@@ -1,0 +1,64 @@
+{% extends "base.html" %}
+{% block title %}Candidates — ActUp-DB{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <h2>Seeds candidates <span class="text-dim text-sm">({{ total }})</span></h2>
+</div>
+
+<p class="text-dim mb-2">
+    URLs découvertes via les liens sortants des pages scrapées. Validez-les pour les ajouter au pipeline, ou rejetez-les.
+</p>
+
+{% if candidates %}
+<form method="post" action="/candidates/bulk">
+    <div style="display:flex; gap:0.5rem; margin-bottom:1rem;">
+        <button type="submit" name="action" value="approve" class="btn btn-primary">
+            <i class="fas fa-check"></i> Valider la sélection
+        </button>
+        <button type="submit" name="action" value="reject" class="btn btn-outline">
+            <i class="fas fa-times"></i> Rejeter la sélection
+        </button>
+        <button type="button" onclick="toggleAll()" class="btn btn-outline btn-sm">
+            <i class="fas fa-check-double"></i> Tout sélectionner
+        </button>
+    </div>
+
+    <table>
+        <thead>
+            <tr>
+                <th style="width:40px"><input type="checkbox" id="select-all" onclick="toggleAll()"></th>
+                <th>URL</th>
+                <th>Domaine</th>
+                <th>Découvert via</th>
+                <th>Date</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for c in candidates %}
+            <tr>
+                <td><input type="checkbox" name="ids" value="{{ c.id }}"></td>
+                <td class="truncate"><a href="{{ c.url }}" target="_blank">{{ c.url }}</a></td>
+                <td>{{ c.domain or '—' }}</td>
+                <td class="text-dim text-sm">{{ c.discovered_via or '—' }}</td>
+                <td class="text-dim">{{ c.created_at }}</td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</form>
+
+<script>
+function toggleAll() {
+    const checkboxes = document.querySelectorAll('input[name="ids"]');
+    const selectAll = document.getElementById('select-all');
+    const allChecked = Array.from(checkboxes).every(cb => cb.checked);
+    checkboxes.forEach(cb => cb.checked = !allChecked);
+    selectAll.checked = !allChecked;
+}
+</script>
+
+{% else %}
+<div class="alert alert-info">Aucune candidate en attente de validation.</div>
+{% endif %}
+{% endblock %}

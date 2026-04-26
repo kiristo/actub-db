@@ -1,0 +1,94 @@
+{% extends "base.html" %}
+{% block title %}Runs — ActUp-DB{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <h2>Historique des runs</h2>
+    {% if active_runner %}
+    <span class="badge badge-green"><i class="fas fa-circle-notch fa-spin"></i> Run en cours</span>
+    <form method="post" action="/run/stop" style="display:inline; margin-left:10px;">
+        <button type="submit" class="btn btn-outline btn-sm" style="color:#e74c3c;border-color:#e74c3c;">
+            <i class="fas fa-stop"></i> Arrêter
+        </button>
+    </form>
+    {% endif %}
+</div>
+
+{% if active_stats %}
+<div class="cards" style="margin-bottom:1rem;">
+    <div class="card"><div class="label">Pages scrapées</div><div class="value">{{ active_stats.pages_scraped }}</div></div>
+    <div class="card"><div class="label">Extraites</div><div class="value green">{{ active_stats.pages_extracted }}</div></div>
+    <div class="card"><div class="label">Insérées</div><div class="value accent">{{ active_stats.pages_inserted }}</div></div>
+    <div class="card"><div class="label">Sources trouvées</div><div class="value yellow">{{ active_stats.new_sources_found }}</div></div>
+    <div class="card"><div class="label">Tokens</div><div class="value">{{ active_stats.tokens_used }}</div></div>
+    <div class="card"><div class="label">Durée (s)</div><div class="value">{{ active_stats.elapsed_seconds }}</div></div>
+</div>
+{% endif %}
+
+<table>
+    <thead>
+        <tr>
+            <th>#</th>
+            <th>Démarré</th>
+            <th>Statut</th>
+            <th>Pages scrapées</th>
+            <th>Pages extraites</th>
+            <th>Tokens</th>
+            <th>API calls</th>
+            <th>Raison arrêt</th>
+            <th>Détail</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for r in runs %}
+        <tr>
+            <td>{{ r.id }}</td>
+            <td>{{ r.started_at }}</td>
+            <td>
+                {% if r.status == 'running' %}
+                <span class="badge badge-green">{{ r.status }}</span>
+                {% elif r.status == 'completed' %}
+                <span class="badge badge-blue">{{ r.status }}</span>
+                {% elif r.status == 'failed' %}
+                <span class="badge badge-red">{{ r.status }}</span>
+                {% elif r.status == 'stopped' %}
+                <span class="badge badge-yellow">{{ r.status }}</span>
+                {% else %}
+                <span class="badge badge-dim">{{ r.status }}</span>
+                {% endif %}
+            </td>
+            <td>{{ r.pages_scraped or 0 }}</td>
+            <td>{{ r.pages_extracted or 0 }}</td>
+            <td>{{ r.tokens_used or 0 }}</td>
+            <td>{{ r.api_calls or 0 }}</td>
+            <td class="text-dim">{{ r.stop_reason or '—' }}</td>
+            <td><a href="/runs/{{ r.id }}" class="btn btn-outline btn-sm"><i class="fas fa-eye"></i></a></td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// Auto-refresh la page Runs toutes les 5s si un run est actif
+(function() {
+    let wasRunning = {{ 'true' if active_runner else 'false' }};
+
+    setInterval(function() {
+        fetch('/api/status')
+            .then(r => r.json())
+            .then(data => {
+                if (data.running) {
+                    // Run actif : rafraîchir pour voir la progression
+                    location.reload();
+                } else if (wasRunning) {
+                    // Le run vient de se terminer : un dernier refresh
+                    location.reload();
+                }
+            })
+            .catch(() => {});
+    }, 5000);
+})();
+</script>
+{% endblock %}

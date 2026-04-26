@@ -1,0 +1,26 @@
+# ActUp-DB — Dépendances
+# Core
+fastapi>=0.115
+uvicorn[standard]>=0.30
+jinja2>=3.1
+python-multipart>=0.0.9
+
+# Base de données
+psycopg[binary]>=3.2
+psycopg-pool>=3.2
+pgvector>=0.3
+
+# APIs
+anthropic>=0.40
+
+# Scraping (v1 compat)
+httpx[socks]>=0.27
+beautifulsoup4>=4.12
+
+# Discovery (v1 compat)
+ddgs>=6.0
+
+# Utilitaires
+python-dotenv>=1.0
+thefuzz>=0.22
+python-Levenshtein

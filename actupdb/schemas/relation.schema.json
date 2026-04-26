@@ -1,0 +1,90 @@
+{
+  "$id": "relation",
+  "title": "Relation — Lien entre entités",
+  "description": "Lien identifié entre deux entités (acteur↔acteur, acteur↔initiative, initiative↔initiative)",
+  "fields": {
+    "source_nom": {
+      "type": "string",
+      "required": true,
+      "hint": "Nom de la première entité (acteur ou initiative)"
+    },
+    "source_type": {
+      "type": "enum",
+      "values": ["acteur", "initiative"],
+      "required": true,
+      "hint": "Type de la première entité"
+    },
+    "target_nom": {
+      "type": "string",
+      "required": true,
+      "hint": "Nom de la deuxième entité (acteur ou initiative)"
+    },
+    "target_type": {
+      "type": "enum",
+      "values": ["acteur", "initiative"],
+      "required": true,
+      "hint": "Type de la deuxième entité"
+    },
+    "type_lien": {
+      "type": "enum",
+      "values": [
+        "partenaire",
+        "financeur",
+        "porteur",
+        "membre_reseau",
+        "beneficiaire",
+        "issu_de",
+        "complementaire",
+        "similaire",
+        "tutelle",
+        "sous_traitant"
+      ],
+      "required": true,
+      "hint": "Nature du lien entre les deux entités"
+    },
+    "role_source": {
+      "type": "string",
+      "hint": "Rôle de la première entité dans la relation (ex: financeur, porteur, coordinateur)"
+    },
+    "role_target": {
+      "type": "string",
+      "hint": "Rôle de la deuxième entité dans la relation (ex: bénéficiaire, exécutant)"
+    },
+    "note": {
+      "type": "string",
+      "hint": "Précision sur la relation (ex: financement 2020-2024, partenariat technique)"
+    }
+  },
+  "examples": {
+    "acteur_acteur": {
+      "description": "FERT finance la coopérative agricole de Dosso",
+      "source_nom": "FERT",
+      "source_type": "acteur",
+      "target_nom": "Coopérative agricole de Dosso",
+      "target_type": "acteur",
+      "type_lien": "financeur",
+      "role_source": "financeur",
+      "role_target": "bénéficiaire"
+    },
+    "acteur_initiative": {
+      "description": "L'AFD porte le projet TransFert 3",
+      "source_nom": "AFD",
+      "source_type": "acteur",
+      "target_nom": "TransFert 3",
+      "target_type": "initiative",
+      "type_lien": "porteur",
+      "role_source": "porteur",
+      "role_target": "projet"
+    },
+    "initiative_initiative": {
+      "description": "TransFert 3 est issu de TransFert 2",
+      "source_nom": "TransFert 3",
+      "source_type": "initiative",
+      "target_nom": "TransFert 2",
+      "target_type": "initiative",
+      "type_lien": "issu_de",
+      "role_source": "successeur",
+      "role_target": "prédécesseur"
+    }
+  }
+}

@@ -1,0 +1,350 @@
+{% extends "base.html" %}
+{% block title %}Review page #{{ page.id }} — ActUp-DB{% endblock %}
+
+{% block content %}
+<style>
+    .review-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+    @media (max-width: 900px) { .review-grid { grid-template-columns: 1fr; } }
+    .entity-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 1rem;
+        margin-bottom: 0.8rem;
+    }
+    .entity-card h4 { margin: 0 0 0.5rem; font-size: 1rem; }
+    .entity-card .ec-type {
+        display: inline-block;
+        padding: 2px 8px;
+        border-radius: 4px;
+        font-size: 0.72rem;
+        font-weight: 600;
+        margin-bottom: 6px;
+    }
+    .ec-field { margin-bottom: 3px; font-size: 0.85rem; }
+    .ec-label { color: var(--text-dim); font-size: 0.78rem; }
+    .ec-value { color: var(--text); }
+    .ec-tags { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 2px; }
+    .ec-tag {
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        padding: 1px 6px;
+        border-radius: 3px;
+        font-size: 0.75rem;
+        color: var(--text-dim);
+    }
+    .rel-row {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 4px 0;
+        font-size: 0.85rem;
+        border-bottom: 1px solid var(--border);
+    }
+    .rel-row:last-child { border-bottom: none; }
+    .rel-type {
+        background: rgba(108,138,255,0.15);
+        color: var(--accent);
+        padding: 2px 6px;
+        border-radius: 3px;
+        font-size: 0.75rem;
+        font-weight: 600;
+        white-space: nowrap;
+    }
+    .json-toggle {
+        cursor: pointer;
+        color: var(--accent);
+        font-size: 0.85rem;
+        user-select: none;
+    }
+    .json-toggle:hover { text-decoration: underline; }
+    .json-block {
+        display: none;
+        background: var(--bg);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        padding: 12px;
+        margin-top: 8px;
+        overflow-x: auto;
+        max-height: 500px;
+        overflow-y: auto;
+    }
+    .json-block pre {
+        margin: 0;
+        white-space: pre-wrap;
+        word-break: break-word;
+        font-size: 0.8rem;
+        color: var(--text-dim);
+        font-family: 'SF Mono', 'Fira Code', monospace;
+    }
+    .json-block.open { display: block; }
+</style>
+
+<div class="section-header">
+    <h2>Review page #{{ page.id }}</h2>
+    <a href="/review" class="btn btn-outline btn-sm"><i class="fas fa-arrow-left"></i> Retour</a>
+</div>
+
+<!-- ── En-tête : métadonnées de la page ── -->
+<div class="cards">
+    <div class="card">
+        <div class="label">URL source</div>
+        <div class="mt-1 text-sm"><a href="{{ page.source_url or page.url }}" target="_blank">{{ (page.source_url or page.url) | truncate(80) }}</a></div>
+    </div>
+    <div class="card">
+        <div class="label">Type détecté</div>
+        <div class="value" style="font-size:1.2rem">
+            {% if extracted.entity_type == 'acteur' %}
+            <span class="badge badge-blue" style="font-size:0.9rem">Acteur</span>
+            {% elif extracted.entity_type == 'initiative' %}
+            <span class="badge badge-green" style="font-size:0.9rem">Initiative</span>
+            {% elif extracted.entity_type == 'both' %}
+            <span class="badge badge-blue" style="font-size:0.9rem">Acteur</span>
+            <span class="badge badge-green" style="font-size:0.9rem">Initiative</span>
+            {% elif extracted.entity_type == 'none' %}
+            <span class="badge badge-dim" style="font-size:0.9rem">Aucun</span>
+            {% else %}
+            <span class="badge badge-dim" style="font-size:0.9rem">{{ page.entity_type or '—' }}</span>
+            {% endif %}
+        </div>
+    </div>
+    <div class="card">
+        <div class="label">Confidence</div>
+        <div class="value" style="font-size:1.4rem">
+            {% set conf = extracted.confidence if extracted.confidence is defined else page.confidence %}
+            {% if conf is not none %}
+                {% if conf >= 0.7 %}
+                <span style="color:var(--green)">{{ '%.0f' | format(conf * 100) }}%</span>
+                {% elif conf >= 0.4 %}
+                <span style="color:var(--yellow)">{{ '%.0f' | format(conf * 100) }}%</span>
+                {% else %}
+                <span style="color:var(--red)">{{ '%.0f' | format(conf * 100) }}%</span>
+                {% endif %}
+            {% else %}—{% endif %}
+        </div>
+    </div>
+    <div class="card">
+        <div class="label">Extractions</div>
+        <div class="value" style="font-size:1rem; margin-top:0.4rem">
+            <span class="badge badge-blue"><i class="fas fa-users"></i> {{ (extracted.acteurs or []) | length }} acteurs</span>
+            <span class="badge badge-green"><i class="fas fa-lightbulb"></i> {{ (extracted.initiatives or []) | length }} initiatives</span>
+            <span class="badge badge-dim"><i class="fas fa-link"></i> {{ (extracted.relations or []) | length }} relations</span>
+        </div>
+    </div>
+</div>
+
+<!-- ── Raison / justification ── -->
+{% if extracted.reason %}
+<div class="card mb-2">
+    <div class="label">Justification du score</div>
+    <p class="text-sm mt-1" style="color:var(--text)">{{ extracted.reason }}</p>
+</div>
+{% endif %}
+
+<!-- ── Acteurs et Initiatives côte à côte ── -->
+<div class="review-grid">
+    <!-- Colonne acteurs -->
+    <div>
+        {% if extracted.acteurs %}
+        <h3 style="margin-bottom:0.6rem"><i class="fas fa-users" style="color:var(--accent)"></i> Acteurs ({{ extracted.acteurs | length }})</h3>
+        {% for a in extracted.acteurs %}
+        {% set d = a.data or {} %}
+        <div class="entity-card">
+            <h4>{{ a.nom }}</h4>
+            <span class="ec-type" style="background:rgba(108,138,255,0.15);color:var(--accent)">{{ a.type or 'inconnu' }}</span>
+            {% if a.statut and a.statut != 'inconnu' %}
+            <span class="ec-type" style="background:rgba(74,222,128,0.15);color:var(--green)">{{ a.statut }}</span>
+            {% endif %}
+
+            {% if a.lieux %}
+            <div class="ec-field"><span class="ec-label">Implantations :</span>
+                <div class="ec-tags">
+                {% for l in a.lieux %}
+                <span class="ec-tag" title="{{ l.role }}">
+                    {% if l.role == 'siege' %}<i class="fas fa-home" style="font-size:0.6rem"></i>{% elif l.role == 'bureau' %}<i class="fas fa-building" style="font-size:0.6rem"></i>{% else %}<i class="fas fa-map-marker-alt" style="font-size:0.6rem"></i>{% endif %}
+                    {{ l.nom }} ({{ l.type }})
+                </span>
+                {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            {# ── Bloc data ── #}
+            {% if d.description %}
+            <div class="ec-field"><span class="ec-label">Description :</span><br><span class="ec-value">{{ d.description }}</span></div>
+            {% elif a.description %}
+            <div class="ec-field"><span class="ec-label">Description :</span><br><span class="ec-value">{{ a.description }}</span></div>
+            {% endif %}
+
+            {% if d.site_web %}
+            <div class="ec-field"><span class="ec-label">Site web :</span> <a href="{{ d.site_web }}" target="_blank" class="ec-value">{{ d.site_web | truncate(50) }}</a></div>
+            {% endif %}
+            {% if d.contact %}
+            <div class="ec-field"><span class="ec-label">Contact :</span> <span class="ec-value">{{ d.contact }}</span></div>
+            {% endif %}
+            {% if d.annee_creation %}
+            <div class="ec-field"><span class="ec-label">Année de création :</span> <span class="ec-value">{{ d.annee_creation }}</span></div>
+            {% endif %}
+            {% if d.nb_membres %}
+            <div class="ec-field"><span class="ec-label">Membres :</span> <span class="ec-value">{{ d.nb_membres }}</span></div>
+            {% endif %}
+            {% if d.modele_eco %}
+            <div class="ec-field"><span class="ec-label">Modèle éco. :</span> <span class="ec-value">{{ d.modele_eco }}</span></div>
+            {% endif %}
+            {% if d.tags_thematique %}
+            <div class="ec-field"><span class="ec-label">Thématiques :</span>
+                <div class="ec-tags">{% for t in d.tags_thematique %}<span class="ec-tag">{{ t }}</span>{% endfor %}</div>
+            </div>
+            {% endif %}
+            {% if d.tags_approche %}
+            <div class="ec-field"><span class="ec-label">Approche :</span>
+                <div class="ec-tags">{% for t in d.tags_approche %}<span class="ec-tag">{{ t }}</span>{% endfor %}</div>
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+        {% else %}
+        <h3 style="margin-bottom:0.6rem;color:var(--text-dim)"><i class="fas fa-users"></i> Aucun acteur extrait</h3>
+        {% endif %}
+    </div>
+
+    <!-- Colonne initiatives -->
+    <div>
+        {% if extracted.initiatives %}
+        <h3 style="margin-bottom:0.6rem"><i class="fas fa-lightbulb" style="color:var(--green)"></i> Initiatives ({{ extracted.initiatives | length }})</h3>
+        {% for i in extracted.initiatives %}
+        {% set d = i.data or {} %}
+        <div class="entity-card">
+            <h4>{{ i.nom }}</h4>
+            <span class="ec-type" style="background:rgba(74,222,128,0.15);color:var(--green)">initiative</span>
+            {% if i.statut and i.statut != 'inconnu' %}
+            <span class="ec-type" style="background:rgba(250,204,21,0.15);color:var(--yellow)">{{ i.statut }}</span>
+            {% endif %}
+
+            {% if i.acteur_nom %}
+            <div class="ec-field"><span class="ec-label">Porteur :</span> <span class="ec-value">{{ i.acteur_nom }}</span></div>
+            {% endif %}
+            {% if i.lieux %}
+            <div class="ec-field"><span class="ec-label">Zones d'intervention :</span>
+                <div class="ec-tags">
+                {% for l in i.lieux %}
+                <span class="ec-tag">
+                    <i class="fas fa-map-marker-alt" style="font-size:0.6rem"></i>
+                    {{ l.nom }} ({{ l.type }}){% if l.pays %} — {{ l.pays }}{% endif %}
+                </span>
+                {% endfor %}
+                </div>
+            </div>
+            {% endif %}
+
+            {% if d.description %}
+            <div class="ec-field"><span class="ec-label">Description :</span><br><span class="ec-value">{{ d.description }}</span></div>
+            {% elif i.description %}
+            <div class="ec-field"><span class="ec-label">Description :</span><br><span class="ec-value">{{ i.description }}</span></div>
+            {% endif %}
+
+            {% if d.site_web %}
+            <div class="ec-field"><span class="ec-label">Site web :</span> <a href="{{ d.site_web }}" target="_blank" class="ec-value">{{ d.site_web | truncate(50) }}</a></div>
+            {% endif %}
+            {% if d.beneficiaires %}
+            <div class="ec-field"><span class="ec-label">Bénéficiaires :</span> <span class="ec-value">{{ d.beneficiaires }}</span></div>
+            {% endif %}
+            {% if d.nb_beneficiaires %}
+            <div class="ec-field"><span class="ec-label">Nb bénéficiaires :</span> <span class="ec-value">{{ d.nb_beneficiaires }}</span></div>
+            {% endif %}
+            {% if d.annee_lancement %}
+            <div class="ec-field"><span class="ec-label">Année lancement :</span> <span class="ec-value">{{ d.annee_lancement }}</span></div>
+            {% endif %}
+            {% if d.zone_intervention %}
+            <div class="ec-field"><span class="ec-label">Zone :</span> <span class="ec-value">{{ d.zone_intervention }}</span></div>
+            {% endif %}
+            {% if d.financement_actuel %}
+            <div class="ec-field"><span class="ec-label">Financement :</span> <span class="ec-value">{{ d.financement_actuel }}</span></div>
+            {% endif %}
+            {% if d.modele_eco %}
+            <div class="ec-field"><span class="ec-label">Modèle éco. :</span> <span class="ec-value">{{ d.modele_eco }}</span></div>
+            {% endif %}
+            {% if d.besoin_accompagnement %}
+            <div class="ec-field"><span class="ec-label">Besoin accomp. :</span> <span class="ec-value">{{ d.besoin_accompagnement }}</span></div>
+            {% endif %}
+
+            {% if d.tags_pays %}
+            <div class="ec-field"><span class="ec-label">Pays couverts :</span>
+                <div class="ec-tags">{% for p in d.tags_pays %}<span class="ec-tag">{{ p }}</span>{% endfor %}</div>
+            </div>
+            {% endif %}
+            {% if d.tags_thematique %}
+            <div class="ec-field"><span class="ec-label">Thématiques :</span>
+                <div class="ec-tags">{% for t in d.tags_thematique %}<span class="ec-tag">{{ t }}</span>{% endfor %}</div>
+            </div>
+            {% endif %}
+            {% if d.tags_approche %}
+            <div class="ec-field"><span class="ec-label">Approche :</span>
+                <div class="ec-tags">{% for t in d.tags_approche %}<span class="ec-tag">{{ t }}</span>{% endfor %}</div>
+            </div>
+            {% endif %}
+        </div>
+        {% endfor %}
+        {% else %}
+        <h3 style="margin-bottom:0.6rem;color:var(--text-dim)"><i class="fas fa-lightbulb"></i> Aucune initiative extraite</h3>
+        {% endif %}
+    </div>
+</div>
+
+<!-- ── Relations extraites ── -->
+{% if extracted.relations %}
+<h3 style="margin:1.2rem 0 0.6rem"><i class="fas fa-link" style="color:var(--accent)"></i> Relations ({{ extracted.relations | length }})</h3>
+<div class="card">
+    {% for r in extracted.relations %}
+    <div class="rel-row">
+        <span class="ec-value">{{ r.source_nom }}</span>
+        <span class="rel-type">{{ r.type_lien }}</span>
+        <span style="color:var(--text-dim)">→</span>
+        <span class="ec-value">{{ r.target_nom }}</span>
+        {% if r.note %}<span class="text-dim text-sm" style="margin-left:auto">({{ r.note }})</span>{% endif %}
+    </div>
+    {% endfor %}
+</div>
+{% endif %}
+
+<!-- ── JSON brut (repliable) ── -->
+<div style="margin-top:1.2rem">
+    <span class="json-toggle" onclick="this.nextElementSibling.classList.toggle('open')">
+        <i class="fas fa-code"></i> Afficher / masquer le JSON brut
+    </span>
+    <div class="json-block">
+        <pre>{{ extracted | tojson(indent=2) }}</pre>
+    </div>
+</div>
+
+<!-- ── Texte source (repliable) ── -->
+{% if page.raw_text or page.markdown_content %}
+<div style="margin-top:0.8rem">
+    <span class="json-toggle" onclick="this.nextElementSibling.classList.toggle('open')">
+        <i class="fas fa-file-alt"></i> Afficher / masquer le texte source
+    </span>
+    <div class="json-block">
+        <pre>{{ (page.markdown_content or page.raw_text)[:3000] }}{% if (page.markdown_content or page.raw_text) | length > 3000 %}
+
+--- tronqué ({{ (page.markdown_content or page.raw_text) | length }} caractères) ---{% endif %}</pre>
+    </div>
+</div>
+{% endif %}
+
+<!-- ── Décision ── -->
+<div style="margin-top:1.5rem">
+    <h3 style="margin-bottom:0.6rem">Décision</h3>
+    <div class="card">
+        <form method="post" action="/review/{{ page.id }}">
+            <div class="mb-2">
+                <label for="note">Note (optionnelle)</label>
+                <textarea name="note" id="note" rows="2" style="min-height:60px" placeholder="Commentaire..."></textarea>
+            </div>
+            <div class="form-row">
+                <button type="submit" name="action" value="approve" class="btn btn-success"><i class="fas fa-check"></i> Approuver et insérer</button>
+                <button type="submit" name="action" value="reject" class="btn btn-danger"><i class="fas fa-times"></i> Rejeter</button>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}

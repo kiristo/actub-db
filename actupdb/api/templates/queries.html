@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Requêtes — ActUp-DB{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <h2>Requêtes de recherche</h2>
+</div>
+
+<div class="card mb-2">
+    <div class="label">Ajouter une requête</div>
+    <form method="post" action="/queries" class="mt-1">
+        <div class="form-row">
+            <div>
+                <label for="query">Requête</label>
+                <input type="text" name="query" id="query" placeholder="économie sociale solidaire Afrique..." required style="min-width:300px">
+            </div>
+            <div>
+                <label for="category">Catégorie</label>
+                <input type="text" name="category" id="category" placeholder="ESS, agriculture...">
+            </div>
+            <div>
+                <button type="submit" class="btn btn-primary"><i class="fas fa-plus"></i> Ajouter</button>
+            </div>
+        </div>
+    </form>
+</div>
+
+<table>
+    <thead>
+        <tr>
+            <th>#</th>
+            <th>Requête</th>
+            <th>Catégorie</th>
+            <th>Active</th>
+            <th>Résultats</th>
+            <th>Exécutions</th>
+            <th>Dernier run</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for q in queries %}
+        <tr>
+            <td>{{ q.id }}</td>
+            <td>{{ q.query }}</td>
+            <td class="text-dim">{{ q.category or '—' }}</td>
+            <td>
+                {% if q.active %}
+                <span class="badge badge-green">active</span>
+                {% else %}
+                <span class="badge badge-dim">inactive</span>
+                {% endif %}
+            </td>
+            <td>{{ q.results_found or 0 }}</td>
+            <td>{{ q.run_count or 0 }}</td>
+            <td class="text-dim">{{ q.last_run or '—' }}</td>
+            <td>
+                <form method="post" action="/queries/{{ q.id }}/toggle" style="display:inline">
+                    {% if q.active %}
+                    <button type="submit" class="btn btn-outline btn-sm"><i class="fas fa-pause"></i> Désactiver</button>
+                    {% else %}
+                    <button type="submit" class="btn btn-primary btn-sm"><i class="fas fa-play"></i> Activer</button>
+                    {% endif %}
+                </form>
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

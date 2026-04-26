@@ -1,0 +1,178 @@
+{% extends "base.html" %}
+{% block title %}{{ initiative.nom }} — ActUp-DB{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <h2>{{ initiative.nom }}</h2>
+    <a href="/initiatives" class="btn btn-outline btn-sm"><i class="fas fa-arrow-left"></i> Retour</a>
+</div>
+
+<div class="cards">
+    <div class="card">
+        <div class="label">Acteur porteur</div>
+        <div class="value accent" style="font-size:1.2rem">
+            {% if initiative.acteur_id %}
+            <a href="/acteurs/{{ initiative.acteur_id }}">{{ initiative.acteur_nom or '—' }}</a>
+            {% else %}—{% endif %}
+        </div>
+    </div>
+    <div class="card">
+        <div class="label">Statut</div>
+        <div class="value" style="font-size:1.2rem">
+            {% if initiative.statut == 'actif' %}
+            <span class="badge badge-green">{{ initiative.statut }}</span>
+            {% elif initiative.statut == 'terminé' %}
+            <span class="badge badge-yellow">{{ initiative.statut }}</span>
+            {% elif initiative.statut == 'en pause' %}
+            <span class="badge badge-red">{{ initiative.statut }}</span>
+            {% else %}
+            <span class="badge badge-dim">{{ initiative.statut or '—' }}</span>
+            {% endif %}
+        </div>
+    </div>
+    {% if data.site_web %}
+    <div class="card">
+        <div class="label">Site web</div>
+        <div class="value" style="font-size:0.9rem"><a href="{{ data.site_web }}" target="_blank">{{ data.site_web }}</a></div>
+    </div>
+    {% endif %}
+    <div class="card">
+        <div class="label">Créé le</div>
+        <div class="value" style="font-size:1.2rem">{{ initiative.created_at }}</div>
+    </div>
+</div>
+
+{% if lieux %}
+<div class="card mb-2">
+    <div class="label"><i class="fas fa-map-marker-alt"></i> Zones d'intervention</div>
+    <div class="mt-1">
+        {% for l in lieux %}
+        <div style="margin-bottom:0.3rem">
+            <span class="badge badge-dim" style="font-size:0.7rem"><i class="fas fa-map-marker-alt"></i> Intervention</span>
+            <strong>{{ l.lieu_nom }}</strong>
+            <span class="text-dim text-sm">({{ l.lieu_type }})</span>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% if data.description %}
+<div class="card mb-2">
+    <div class="label">Description</div>
+    <p class="mt-1">{{ data.description }}</p>
+</div>
+{% endif %}
+
+{% if data.tags_thematique %}
+<div class="card mb-2">
+    <div class="label">Tags thématiques</div>
+    <div class="mt-1">
+        {% for tag in data.tags_thematique %}
+        <span class="badge badge-blue">{{ tag }}</span>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% if data.tags_approche %}
+<div class="card mb-2">
+    <div class="label">Approche</div>
+    <div class="mt-1">
+        {% for tag in data.tags_approche %}
+        <span class="badge badge-dim">{{ tag }}</span>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% if data.beneficiaires %}
+<div class="card mb-2">
+    <div class="label">Bénéficiaires</div>
+    <div class="mt-1">
+        {% if data.beneficiaires is string %}
+        <p>{{ data.beneficiaires }}</p>
+        {% else %}
+        {% for b in data.beneficiaires %}
+        <span class="badge badge-dim">{{ b }}</span>
+        {% endfor %}
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+{% if data.nb_beneficiaires %}
+<div class="card mb-2">
+    <div class="label">Nombre de bénéficiaires</div>
+    <div class="mt-1">{{ data.nb_beneficiaires }}</div>
+</div>
+{% endif %}
+
+{% if data.financement_actuel %}
+<div class="card mb-2">
+    <div class="label">Financement</div>
+    <div class="mt-1">{{ data.financement_actuel }}</div>
+</div>
+{% endif %}
+
+{% if data.sources %}
+<div class="card mb-2">
+    <div class="label">Sources</div>
+    <div class="mt-1">
+        {% for src in data.sources %}
+        {% if src is mapping %}
+        <div><a href="{{ src.url }}" target="_blank">{{ src.url }}</a> <span class="text-dim text-sm">({{ src.date }})</span></div>
+        {% else %}
+        <div><a href="{{ src }}" target="_blank">{{ src }}</a></div>
+        {% endif %}
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% if relations %}
+<div class="section-header mt-2">
+    <h2>Relations ({{ relations | length }})</h2>
+</div>
+<table>
+    <thead>
+        <tr>
+            <th>Entité liée</th>
+            <th>Type</th>
+            <th>Lien</th>
+            <th>Rôle</th>
+            <th>Note</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for rel in relations %}
+        <tr>
+            {% if rel.source_type == 'initiative' and rel.source_id == initiative.id %}
+            <td>
+                <a href="/{{ rel.target_type }}s/{{ rel.target_id }}">{{ rel.nom_target }}</a>
+                <span class="badge badge-dim" style="font-size:0.65rem">{{ rel.target_type }}</span>
+            </td>
+            <td><span class="badge badge-blue">{{ rel.type_lien }}</span></td>
+            <td class="text-dim text-sm">{{ rel.role_target or '—' }}</td>
+            {% else %}
+            <td>
+                <a href="/{{ rel.source_type }}s/{{ rel.source_id }}">{{ rel.nom_source }}</a>
+                <span class="badge badge-dim" style="font-size:0.65rem">{{ rel.source_type }}</span>
+            </td>
+            <td><span class="badge badge-blue">{{ rel.type_lien }}</span></td>
+            <td class="text-dim text-sm">{{ rel.role_source or '—' }}</td>
+            {% endif %}
+            <td class="text-dim text-sm">{{ rel.note or '—' }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+
+<div class="section-header mt-2">
+    <h2>Données brutes (JSON)</h2>
+</div>
+<div class="card">
+    <pre class="mono text-sm" style="overflow-x:auto; white-space:pre-wrap; color:var(--text-dim);">{{ data | tojson(indent=2) }}</pre>
+</div>
+{% endblock %}

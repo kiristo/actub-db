@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}Acteurs — ActUp-DB{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <h2>Acteurs <span class="text-dim text-sm">({{ total }})</span></h2>
+</div>
+
+{% if embeddings_available %}
+<form method="get" action="/acteurs" style="margin-bottom:0.5rem">
+    <div class="form-row">
+        <div style="flex:2">
+            <label for="semantic"><i class="fas fa-brain"></i> Recherche sémantique</label>
+            <input type="text" name="semantic" id="semantic" value="{{ semantic or '' }}" placeholder="Ex: agriculture durable au Sahel, microfinance femmes...">
+        </div>
+        <div>
+            <button type="submit" class="btn btn-primary"><i class="fas fa-search"></i> Rechercher</button>
+        </div>
+    </div>
+</form>
+{% endif %}
+
+<form method="get" action="/acteurs">
+    <div class="form-row">
+        <div>
+            <label for="search">Recherche par nom</label>
+            <input type="text" name="search" id="search" value="{{ search or '' }}" placeholder="Nom...">
+        </div>
+        <div>
+            <label for="type">Type</label>
+            <select name="type" id="type">
+                <option value="">Tous</option>
+                {% for t in types %}
+                <option value="{{ t }}" {{ 'selected' if type_filter == t }}>{{ t }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="pays">Pays</label>
+            <select name="pays" id="pays">
+                <option value="">Tous</option>
+                {% for p in pays_list %}
+                <option value="{{ p }}" {{ 'selected' if pays_filter == p }}>{{ p }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <button type="submit" class="btn btn-primary"><i class="fas fa-filter"></i> Filtrer</button>
+            <a href="/acteurs" class="btn btn-outline btn-sm">Effacer</a>
+        </div>
+    </div>
+</form>
+
+<table>
+    <thead>
+        <tr>
+            <th>#</th>
+            <th>Nom</th>
+            <th>Type</th>
+            <th>Implantations</th>
+            <th>Statut</th>
+            {% if semantic %}<th>Similarité</th>{% endif %}
+            <th>Créé le</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for a in acteurs %}
+        <tr>
+            <td>{{ a.id }}</td>
+            <td><a href="/acteurs/{{ a.id }}">{{ a.nom }}</a></td>
+            <td><span class="badge badge-blue">{{ a.type or '—' }}</span></td>
+            <td>
+                {% if a.lieux %}
+                    {% for l in a.lieux %}
+                    <span class="badge badge-dim" style="font-size:0.7rem" title="{{ l.role }}">
+                        {% if l.role == 'siege' %}<i class="fas fa-home" style="font-size:0.6rem"></i>{% elif l.role == 'bureau' %}<i class="fas fa-building" style="font-size:0.6rem"></i>{% else %}<i class="fas fa-map-marker-alt" style="font-size:0.6rem"></i>{% endif %}
+                        {{ l.lieu_nom }}
+                    </span>
+                    {% endfor %}
+                {% else %}—{% endif %}
+            </td>
+            <td>
+                {% if a.statut == 'actif' %}
+                <span class="badge badge-green">{{ a.statut }}</span>
+                {% elif a.statut == 'inactif' %}
+                <span class="badge badge-red">{{ a.statut }}</span>
+                {% else %}
+                <span class="badge badge-dim">{{ a.statut or '—' }}</span>
+                {% endif %}
+            </td>
+            {% if semantic %}
+            <td>
+                {% if a.similarity is defined and a.similarity is not none %}
+                <span style="color:var(--green)">{{ '%.0f' | format(a.similarity * 100) }}%</span>
+                {% else %}—{% endif %}
+            </td>
+            {% endif %}
+            <td class="text-dim">{{ a.created_at }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

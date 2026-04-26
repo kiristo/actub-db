@@ -1,0 +1,196 @@
+{% extends "base.html" %}
+{% block title %}{{ acteur.nom }} — ActUp-DB{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <h2>{{ acteur.nom }}</h2>
+    <a href="/acteurs" class="btn btn-outline btn-sm"><i class="fas fa-arrow-left"></i> Retour</a>
+</div>
+
+<div class="cards">
+    <div class="card">
+        <div class="label">Type</div>
+        <div class="value accent" style="font-size:1.2rem">{{ acteur.type or '—' }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Statut</div>
+        <div class="value" style="font-size:1.2rem">
+            {% if acteur.statut == 'actif' %}
+            <span class="badge badge-green">{{ acteur.statut }}</span>
+            {% elif acteur.statut == 'inactif' %}
+            <span class="badge badge-red">{{ acteur.statut }}</span>
+            {% else %}
+            <span class="badge badge-dim">{{ acteur.statut or '—' }}</span>
+            {% endif %}
+        </div>
+    </div>
+    {% if data.site_web %}
+    <div class="card">
+        <div class="label">Site web</div>
+        <div class="value" style="font-size:0.9rem"><a href="{{ data.site_web }}" target="_blank">{{ data.site_web }}</a></div>
+    </div>
+    {% endif %}
+    <div class="card">
+        <div class="label">Créé le</div>
+        <div class="value" style="font-size:1.2rem">{{ acteur.created_at }}</div>
+    </div>
+</div>
+
+{% if lieux %}
+<div class="card mb-2">
+    <div class="label"><i class="fas fa-map-marker-alt"></i> Implantations géographiques</div>
+    <div class="mt-1">
+        {% for l in lieux %}
+        <div style="margin-bottom:0.3rem">
+            {% if l.role == 'siege' %}
+            <span class="badge badge-green" style="font-size:0.7rem"><i class="fas fa-home"></i> Siège</span>
+            {% elif l.role == 'bureau' %}
+            <span class="badge badge-blue" style="font-size:0.7rem"><i class="fas fa-building"></i> Bureau</span>
+            {% else %}
+            <span class="badge badge-dim" style="font-size:0.7rem"><i class="fas fa-map-marker-alt"></i> Intervention</span>
+            {% endif %}
+            <strong>{{ l.lieu_nom }}</strong>
+            <span class="text-dim text-sm">({{ l.lieu_type }})</span>
+        </div>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% if data.description %}
+<div class="card mb-2">
+    <div class="label">Description</div>
+    <p class="mt-1">{{ data.description }}</p>
+</div>
+{% endif %}
+
+{% if data.tags_thematique %}
+<div class="card mb-2">
+    <div class="label">Tags thématiques</div>
+    <div class="mt-1">
+        {% for tag in data.tags_thematique %}
+        <span class="badge badge-blue">{{ tag }}</span>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% if data.tags_approche %}
+<div class="card mb-2">
+    <div class="label">Approche</div>
+    <div class="mt-1">
+        {% for tag in data.tags_approche %}
+        <span class="badge badge-dim">{{ tag }}</span>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% if data.contact %}
+<div class="card mb-2">
+    <div class="label">Contact</div>
+    <div class="mt-1">{{ data.contact }}</div>
+</div>
+{% endif %}
+
+{% if data.sources %}
+<div class="card mb-2">
+    <div class="label">Sources</div>
+    <div class="mt-1">
+        {% for src in data.sources %}
+        {% if src is mapping %}
+        <div><a href="{{ src.url }}" target="_blank">{{ src.url }}</a> <span class="text-dim text-sm">({{ src.date }})</span></div>
+        {% else %}
+        <div><a href="{{ src }}" target="_blank">{{ src }}</a></div>
+        {% endif %}
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+{% if initiatives %}
+<div class="section-header mt-2">
+    <h2>Initiatives ({{ initiatives | length }})</h2>
+</div>
+<table>
+    <thead>
+        <tr>
+            <th>Nom</th>
+            <th>Zones d'intervention</th>
+            <th>Statut</th>
+            <th>Créé le</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for ini in initiatives %}
+        <tr>
+            <td><a href="/initiatives/{{ ini.id }}">{{ ini.nom }}</a></td>
+            <td>
+                {% if ini.lieux %}
+                    {% for l in ini.lieux %}
+                    <span class="badge badge-dim" style="font-size:0.7rem">{{ l.lieu_nom }}</span>
+                    {% endfor %}
+                {% else %}—{% endif %}
+            </td>
+            <td>
+                {% if ini.statut == 'actif' %}
+                <span class="badge badge-green">{{ ini.statut }}</span>
+                {% elif ini.statut == 'terminé' %}
+                <span class="badge badge-yellow">{{ ini.statut }}</span>
+                {% else %}
+                <span class="badge badge-dim">{{ ini.statut or '—' }}</span>
+                {% endif %}
+            </td>
+            <td class="text-dim">{{ ini.created_at }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+
+{% if relations %}
+<div class="section-header mt-2">
+    <h2>Relations ({{ relations | length }})</h2>
+</div>
+<table>
+    <thead>
+        <tr>
+            <th>Entité liée</th>
+            <th>Type</th>
+            <th>Lien</th>
+            <th>Rôle</th>
+            <th>Note</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for rel in relations %}
+        <tr>
+            {% if rel.source_type == 'acteur' and rel.source_id == acteur.id %}
+            <td>
+                <a href="/{{ rel.target_type }}s/{{ rel.target_id }}">{{ rel.nom_target }}</a>
+                <span class="badge badge-dim" style="font-size:0.65rem">{{ rel.target_type }}</span>
+            </td>
+            <td><span class="badge badge-blue">{{ rel.type_lien }}</span></td>
+            <td class="text-dim text-sm">{{ rel.role_target or '—' }}</td>
+            {% else %}
+            <td>
+                <a href="/{{ rel.source_type }}s/{{ rel.source_id }}">{{ rel.nom_source }}</a>
+                <span class="badge badge-dim" style="font-size:0.65rem">{{ rel.source_type }}</span>
+            </td>
+            <td><span class="badge badge-blue">{{ rel.type_lien }}</span></td>
+            <td class="text-dim text-sm">{{ rel.role_source or '—' }}</td>
+            {% endif %}
+            <td class="text-dim text-sm">{{ rel.note or '—' }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+
+<div class="section-header mt-2">
+    <h2>Données brutes (JSON)</h2>
+</div>
+<div class="card">
+    <pre class="mono text-sm" style="overflow-x:auto; white-space:pre-wrap; color:var(--text-dim);">{{ data | tojson(indent=2) }}</pre>
+</div>
+{% endblock %}

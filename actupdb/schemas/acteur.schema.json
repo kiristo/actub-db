@@ -1,0 +1,98 @@
+{
+  "$id": "acteur",
+  "title": "Acteur — Organisation ou entité",
+  "description": "Toute organisation pouvant porter une initiative de développement local",
+  "fields": {
+    "nom": {
+      "type": "string",
+      "required": true,
+      "hint": "Nom officiel de l'organisation"
+    },
+    "type": {
+      "type": "enum",
+      "values": ["association", "coopérative", "réseau", "fondation", "informel", "institution", "bailleur"],
+      "hint": "Type juridique ou organisationnel"
+    },
+    "statut": {
+      "type": "enum",
+      "values": ["actif", "inactif", "inconnu"],
+      "default": "inconnu"
+    },
+    "lieux": {
+      "type": "array[object]",
+      "required": true,
+      "hint": "Implantations géographiques de l'acteur",
+      "items": {
+        "nom": {
+          "type": "string",
+          "required": true,
+          "hint": "Nom du lieu (pays, ville, région, sous-région)"
+        },
+        "type": {
+          "type": "enum",
+          "values": ["continent", "sous_region", "pays", "region", "ville"],
+          "required": true
+        },
+        "pays": {
+          "type": "string",
+          "hint": "Pays de rattachement (obligatoire si type=ville ou region)"
+        },
+        "role": {
+          "type": "enum",
+          "values": ["siege", "bureau", "intervention"],
+          "required": true,
+          "hint": "siege = siège principal, bureau = bureau secondaire, intervention = zone d'activité"
+        }
+      }
+    },
+    "data": {
+      "type": "object",
+      "description": "Champs enrichis stockés en JSON",
+      "fields": {
+        "tags_thematique": {
+          "type": "array[string]",
+          "hint": "Thèmes : eau, agriculture, éducation, santé, énergie, droits fonciers..."
+        },
+        "tags_maturite": {
+          "type": "enum",
+          "values": ["émergent", "structuré", "essaimant"],
+          "hint": "Stade de développement de l'organisation"
+        },
+        "tags_approche": {
+          "type": "array[string]",
+          "hint": "communautaire, femmes, jeunes, autochtone..."
+        },
+        "description": {
+          "type": "string",
+          "hint": "Description libre de l'organisation (2-3 phrases)"
+        },
+        "annee_creation": {
+          "type": "integer",
+          "hint": "Année de fondation"
+        },
+        "nb_membres": {
+          "type": "integer",
+          "hint": "Nombre de membres ou de bénéficiaires directs"
+        },
+        "modele_eco": {
+          "type": "string",
+          "hint": "Modèle économique : cotisations, vente, subventions..."
+        },
+        "site_web": {
+          "type": "string",
+          "format": "url",
+          "hint": "URL du site web officiel de l'organisation (page d'accueil)"
+        },
+        "contact": {
+          "type": "string",
+          "hint": "Email ou téléphone de contact public"
+        },
+        "sources": {
+          "type": "array[object]",
+          "auto": true,
+          "hint": "Rempli automatiquement par le scraper — ne pas modifier"
+        }
+      }
+    }
+  }
+}

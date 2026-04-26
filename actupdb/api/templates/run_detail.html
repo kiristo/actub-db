@@ -1,0 +1,253 @@
+{% extends "base.html" %}
+{% block title %}Run #{{ run.id }} — ActUp-DB{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <h2>Run #{{ run.id }}</h2>
+    <a href="/runs" class="btn btn-outline btn-sm"><i class="fas fa-arrow-left"></i> Retour</a>
+</div>
+
+<div class="cards">
+    <div class="card">
+        <div class="label">Statut</div>
+        <div class="value" style="font-size:1.2rem">
+            {% if run.status == 'running' %}
+            <span class="badge badge-green">{{ run.status }}</span>
+            {% elif run.status == 'completed' %}
+            <span class="badge badge-blue">{{ run.status }}</span>
+            {% elif run.status == 'failed' %}
+            <span class="badge badge-red">{{ run.status }}</span>
+            {% elif run.status == 'stopped' %}
+            <span class="badge badge-yellow">{{ run.status }}</span>
+            {% else %}
+            <span class="badge badge-dim">{{ run.status }}</span>
+            {% endif %}
+        </div>
+    </div>
+    <div class="card">
+        <div class="label">Durée</div>
+        <div class="value" style="font-size:1.2rem">
+            {% if stats.elapsed_seconds is defined %}
+            {{ stats.elapsed_seconds }}s
+            {% elif run.finished_at and run.started_at %}
+            {{ run.finished_at - run.started_at }}
+            {% else %}
+            en cours...
+            {% endif %}
+        </div>
+    </div>
+    <div class="card">
+        <div class="label">Sources découvertes</div>
+        <div class="value yellow">{{ stats.new_sources_found | default(0) }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Pages scrapées</div>
+        <div class="value">{{ stats.pages_scraped | default(run.pages_scraped or 0) }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Extraites</div>
+        <div class="value accent">{{ stats.pages_extracted | default(run.pages_extracted or 0) }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Insérées</div>
+        <div class="value green">{{ stats.pages_inserted | default(0) }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Acteurs créés</div>
+        <div class="value green">{{ stats.acteurs_created | default(0) }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Initiatives créées</div>
+        <div class="value accent">{{ stats.initiatives_created | default(0) }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Relations créées</div>
+        <div class="value yellow">{{ stats.relations_created | default(0) }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Tokens</div>
+        <div class="value">{{ stats.tokens_used | default(run.tokens_used or 0) }}</div>
+    </div>
+    <div class="card">
+        <div class="label">API calls</div>
+        <div class="value">{{ stats.api_calls | default(run.api_calls or 0) }}</div>
+    </div>
+</div>
+
+{% if stats.firecrawl_scrapes or stats.httpx_scrapes %}
+<div class="section-header mt-2">
+    <h2>Scraping API</h2>
+</div>
+<div class="cards">
+    {% if stats.firecrawl_scrapes %}
+    <div class="card">
+        <div class="label">Firecrawl scrapes</div>
+        <div class="value accent">{{ stats.firecrawl_scrapes }}</div>
+    </div>
+    {% endif %}
+    {% if stats.httpx_scrapes %}
+    <div class="card">
+        <div class="label">httpx scrapes</div>
+        <div class="value">{{ stats.httpx_scrapes }}</div>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+
+{% if stats.embeddings_generated or stats.chunks_created %}
+<div class="section-header mt-2">
+    <h2>Embeddings</h2>
+</div>
+<div class="cards">
+    <div class="card">
+        <div class="label">Embeddings générés</div>
+        <div class="value accent">{{ stats.embeddings_generated }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Chunks créés</div>
+        <div class="value">{{ stats.chunks_created }}</div>
+    </div>
+</div>
+{% endif %}
+
+{% if stats.exa_searches or stats.ddg_searches %}
+<div class="section-header mt-2">
+    <h2>Discovery API</h2>
+</div>
+<div class="cards">
+    {% if stats.exa_searches %}
+    <div class="card">
+        <div class="label">Exa — recherches</div>
+        <div class="value accent">{{ stats.exa_searches }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Exa — find_similar</div>
+        <div class="value accent">{{ stats.exa_similar | default(0) }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Exa — résultats total</div>
+        <div class="value">{{ stats.exa_results_total }}</div>
+    </div>
+    {% endif %}
+    {% if stats.ddg_searches %}
+    <div class="card">
+        <div class="label">DDG — recherches</div>
+        <div class="value">{{ stats.ddg_searches }}</div>
+    </div>
+    <div class="card">
+        <div class="label">DDG — résultats total</div>
+        <div class="value">{{ stats.ddg_results_total }}</div>
+    </div>
+    {% endif %}
+</div>
+{% endif %}
+
+{% if run.stop_reason %}
+<div class="alert alert-info" style="margin-bottom:1rem;">
+    <strong>Raison d'arrêt :</strong> {{ run.stop_reason }}
+</div>
+{% endif %}
+
+{% if run.config %}
+<div class="section-header mt-2">
+    <h2>Configuration</h2>
+</div>
+<div class="card">
+    <pre class="mono text-sm" style="overflow-x:auto; white-space:pre-wrap; color:var(--text-dim);">{{ run.config | tojson(indent=2) if run.config is mapping else run.config }}</pre>
+</div>
+{% endif %}
+
+{% if discovered_sources %}
+<div class="section-header mt-2">
+    <h2>Sources découvertes ({{ discovered_sources | length }})</h2>
+</div>
+<table>
+    <thead>
+        <tr>
+            <th>URL</th>
+            <th>Domaine</th>
+            <th>Découvert via</th>
+            <th>Statut</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for s in discovered_sources %}
+        <tr>
+            <td class="truncate"><a href="{{ s.url }}" target="_blank">{{ s.url }}</a></td>
+            <td>{{ s.domain or '—' }}</td>
+            <td class="text-dim text-sm">{{ s.discovered_via or '—' }}</td>
+            <td>
+                {% if s.status == 'pending' %}
+                <span class="badge badge-yellow">{{ s.status }}</span>
+                {% elif s.status == 'scraped' %}
+                <span class="badge badge-green">{{ s.status }}</span>
+                {% elif s.status == 'failed' %}
+                <span class="badge badge-red">{{ s.status }}</span>
+                {% else %}
+                <span class="badge badge-dim">{{ s.status }}</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+
+{% if pages %}
+<div class="section-header mt-2">
+    <h2>Pages traitées ({{ pages | length }})</h2>
+</div>
+<table>
+    <thead>
+        <tr>
+            <th>URL</th>
+            <th>Domaine</th>
+            <th>HTTP</th>
+            <th>Type</th>
+            <th>Confidence</th>
+            <th>Statut</th>
+            <th>Tokens</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for p in pages %}
+        <tr>
+            <td class="truncate"><a href="{{ p.source_url or p.url }}" target="_blank">{{ p.source_url or p.url }}</a></td>
+            <td>{{ p.domain or '—' }}</td>
+            <td>{{ p.http_status or '—' }}</td>
+            <td>{{ p.entity_type or '—' }}</td>
+            <td>
+                {% if p.confidence is not none %}
+                    {% if p.confidence > 0.7 %}
+                    <span style="color:var(--green)">{{ '%.2f' | format(p.confidence) }}</span>
+                    {% elif p.confidence > 0.4 %}
+                    <span style="color:var(--yellow)">{{ '%.2f' | format(p.confidence) }}</span>
+                    {% else %}
+                    <span style="color:var(--red)">{{ '%.2f' | format(p.confidence) }}</span>
+                    {% endif %}
+                {% else %}—{% endif %}
+            </td>
+            <td>
+                {% if p.status == 'extracted' %}
+                <span class="badge badge-green">{{ p.status }}</span>
+                {% elif p.status == 'inserted' %}
+                <span class="badge badge-blue">{{ p.status }}</span>
+                {% elif p.status == 'rejected' %}
+                <span class="badge badge-dim">{{ p.status }}</span>
+                {% elif p.status == 'error' %}
+                <span class="badge badge-red">{{ p.status }}</span>
+                {% else %}
+                <span class="badge badge-dim">{{ p.status }}</span>
+                {% endif %}
+            </td>
+            <td>{{ p.tokens_used or '—' }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+
+{% if not pages and not discovered_sources %}
+<div class="alert alert-info mt-2">Aucune donnée à afficher pour ce run.</div>
+{% endif %}
+{% endblock %}

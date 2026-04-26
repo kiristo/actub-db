@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — ActUp-DB{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <h2>Dashboard</h2>
+</div>
+
+<div class="cards">
+    <div class="card">
+        <div class="label">Acteurs</div>
+        <div class="value green">{{ stats.acteur }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Initiatives</div>
+        <div class="value accent">{{ stats.initiative }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Relations</div>
+        <div class="value yellow">{{ stats.relation }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Sources</div>
+        <div class="value">{{ stats.source }}</div>
+    </div>
+    <div class="card">
+        <div class="label">Pages scrapées</div>
+        <div class="value">{{ stats.scrape_page }}</div>
+    </div>
+</div>
+
+{% if runner_active %}
+<div class="card mb-2">
+    <div class="section-header">
+        <h2><i class="fas fa-circle-notch fa-spin"></i> Run en cours</h2>
+    </div>
+    <form method="post" action="/run/stop">
+        <button type="submit" class="btn btn-danger"><i class="fas fa-stop"></i> Arrêter le run</button>
+    </form>
+</div>
+{% else %}
+<div class="card mb-2">
+    <div class="section-header">
+        <h2><i class="fas fa-play"></i> Lancer un run</h2>
+    </div>
+    <form method="post" action="/run/start">
+        <div class="form-row">
+            <div>
+                <label for="mode">Mode</label>
+                <select name="mode" id="mode">
+                    <option value="full">Full</option>
+                    <option value="scrape_only">Scrape only</option>
+                    <option value="discovery_only">Discovery only</option>
+                </select>
+            </div>
+            <div>
+                <label for="discovery_engine">Discovery</label>
+                <select name="discovery_engine" id="discovery_engine">
+                    <option value="auto">Auto (Exa si dispo)</option>
+                    <option value="ddg">DuckDuckGo</option>
+                    <option value="exa">Exa only</option>
+                    <option value="both">DDG + Exa</option>
+                </select>
+            </div>
+            <div>
+                <label for="scraper_engine">Scraper</label>
+                <select name="scraper_engine" id="scraper_engine">
+                    <option value="auto">Auto (Firecrawl si dispo)</option>
+                    <option value="httpx">httpx (basique)</option>
+                    <option value="firecrawl">Firecrawl (Markdown)</option>
+                </select>
+            </div>
+            <div>
+                <label for="discovery_results">Résultats/requête</label>
+                <input type="number" name="discovery_results" id="discovery_results" value="10" min="1" max="100" style="width:100px">
+            </div>
+            <div>
+                <label for="max_pages">Max pages</label>
+                <input type="number" name="max_pages" id="max_pages" value="50" style="width:100px">
+            </div>
+            <div>
+                <label for="max_api_calls">Max API calls</label>
+                <input type="number" name="max_api_calls" id="max_api_calls" value="20" style="width:100px">
+            </div>
+            <div>
+                <label for="confidence">Confidence min</label>
+                <input type="number" name="confidence" id="confidence" value="0.5" step="0.1" min="0" max="1" style="width:100px">
+            </div>
+            <div>
+                <button type="submit" class="btn btn-primary"><i class="fas fa-play"></i> Démarrer</button>
+            </div>
+        </div>
+    </form>
+</div>
+{% endif %}
+
+<div class="section-header mt-2">
+    <h2>Runs récents</h2>
+    <a href="/runs" class="btn btn-outline btn-sm">Voir tout</a>
+</div>
+<table>
+    <thead>
+        <tr>
+            <th>#</th>
+            <th>Démarré</th>
+            <th>Statut</th>
+            <th>Pages</th>
+            <th>Tokens</th>
+            <th>Raison arrêt</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for run in runs %}
+        <tr>
+            <td>{{ run.id }}</td>
+            <td>{{ run.started_at }}</td>
+            <td>
+                {% if run.status == 'running' %}
+                <span class="badge badge-green">{{ run.status }}</span>
+                {% elif run.status == 'completed' %}
+                <span class="badge badge-blue">{{ run.status }}</span>
+                {% elif run.status == 'failed' %}
+                <span class="badge badge-red">{{ run.status }}</span>
+                {% else %}
+                <span class="badge badge-dim">{{ run.status }}</span>
+                {% endif %}
+            </td>
+            <td>{{ run.pages_scraped }}</td>
+            <td>{{ run.tokens_used | default(0) }}</td>
+            <td class="text-dim">{{ run.stop_reason or '—' }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+
+<div class="section-header mt-2">
+    <h2>Pages récentes</h2>
+    <a href="/review" class="btn btn-outline btn-sm">Review</a>
+</div>
+<table>
+    <thead>
+        <tr>
+            <th>URL</th>
+            <th>Domaine</th>
+            <th>Type</th>
+            <th>Confidence</th>
+            <th>Statut</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for page in recent_pages %}
+        <tr>
+            <td class="truncate"><a href="{{ page.url }}" target="_blank">{{ page.url }}</a></td>
+            <td>{{ page.domain }}</td>
+            <td>{{ page.entity_type or '—' }}</td>
+            <td>{{ page.confidence if page.confidence is not none else '—' }}</td>
+            <td>
+                {% if page.status == 'extracted' %}
+                <span class="badge badge-green">{{ page.status }}</span>
+                {% elif page.status == 'pending' %}
+                <span class="badge badge-yellow">{{ page.status }}</span>
+                {% elif page.status == 'failed' %}
+                <span class="badge badge-red">{{ page.status }}</span>
+                {% else %}
+                <span class="badge badge-dim">{{ page.status }}</span>
+                {% endif %}
+            </td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

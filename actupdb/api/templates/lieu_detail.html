@@ -1,0 +1,251 @@
+{% extends "base.html" %}
+{% block title %}{{ lieu.nom }} — ActUp-DB{% endblock %}
+
+{% block content %}
+<style>
+    .breadcrumb {
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+        font-size: 0.85rem;
+        color: var(--text-dim);
+        margin-bottom: 1rem;
+        flex-wrap: wrap;
+    }
+    .breadcrumb a { color: var(--text-dim); }
+    .breadcrumb a:hover { color: var(--accent); }
+    .breadcrumb .sep { color: var(--border); }
+
+    .lieu-header {
+        display: flex;
+        align-items: center;
+        gap: 0.8rem;
+        margin-bottom: 1.5rem;
+    }
+    .lieu-header .type-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.3rem 0.8rem;
+        border-radius: 6px;
+        font-size: 0.8rem;
+        font-weight: 600;
+    }
+    .type-badge.continent { background: rgba(248,113,113,0.15); color: var(--red); }
+    .type-badge.sous_region { background: rgba(251,146,60,0.15); color: var(--orange); }
+    .type-badge.pays { background: rgba(250,204,21,0.15); color: var(--yellow); }
+    .type-badge.region { background: rgba(74,222,128,0.15); color: var(--green); }
+    .type-badge.ville { background: rgba(108,138,255,0.15); color: var(--accent); }
+
+    .detail-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1.5rem;
+        margin-bottom: 2rem;
+    }
+    .detail-section {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 10px;
+        padding: 1.2rem;
+    }
+    .detail-section h3 {
+        font-size: 0.9rem;
+        color: var(--text-dim);
+        text-transform: uppercase;
+        letter-spacing: 0.05em;
+        margin-bottom: 0.8rem;
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+    }
+    .detail-section .info-row {
+        display: flex;
+        justify-content: space-between;
+        padding: 0.3rem 0;
+        font-size: 0.9rem;
+    }
+    .detail-section .info-label { color: var(--text-dim); }
+
+    .child-list {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+    }
+    .child-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.25rem 0.6rem;
+        background: var(--surface2);
+        border: 1px solid var(--border);
+        border-radius: 5px;
+        font-size: 0.82rem;
+        color: var(--text);
+    }
+    .child-chip:hover { border-color: var(--accent); text-decoration: none; }
+    .child-chip .iso { font-size: 0.72rem; color: var(--text-dim); font-family: monospace; }
+
+    .entity-table { margin-top: 0.5rem; }
+</style>
+
+<!-- Fil d'Ariane -->
+<div class="breadcrumb">
+    <a href="/lieux"><i class="fas fa-map-marked-alt"></i> Lieux</a>
+    {% for h in hierarchy|reverse %}
+        {% if not loop.last %}
+        <span class="sep">/</span>
+        <a href="/lieux/{{ h.id }}">{{ h.nom }}</a>
+        {% endif %}
+    {% endfor %}
+    <span class="sep">/</span>
+    <span style="color:var(--text)">{{ lieu.nom }}</span>
+</div>
+
+<!-- En-tête -->
+<div class="lieu-header">
+    <h2>{{ lieu.nom }}</h2>
+    <span class="type-badge {{ lieu.type }}">
+        <i class="fas fa-{% if lieu.type == 'continent' %}globe{% elif lieu.type == 'sous_region' %}layer-group{% elif lieu.type == 'pays' %}flag{% elif lieu.type == 'region' %}map{% else %}city{% endif %}"></i>
+        {{ lieu.type }}
+    </span>
+    {% if lieu.code_iso %}
+    <span class="badge badge-dim" style="font-family:monospace">{{ lieu.code_iso }}</span>
+    {% endif %}
+</div>
+
+<div class="detail-grid">
+    <!-- Infos -->
+    <div class="detail-section">
+        <h3><i class="fas fa-info-circle"></i> Informations</h3>
+        <div class="info-row">
+            <span class="info-label">Type</span>
+            <span>{{ lieu.type }}</span>
+        </div>
+        {% if lieu.code_iso %}
+        <div class="info-row">
+            <span class="info-label">Code ISO</span>
+            <span class="mono">{{ lieu.code_iso }}</span>
+        </div>
+        {% endif %}
+        {% if lieu.latitude %}
+        <div class="info-row">
+            <span class="info-label">Coordonnées</span>
+            <span class="mono">{{ "%.4f"|format(lieu.latitude) }}, {{ "%.4f"|format(lieu.longitude) }}</span>
+        </div>
+        {% endif %}
+        {% if hierarchy|length > 1 %}
+        <div class="info-row">
+            <span class="info-label">Parent</span>
+            <span><a href="/lieux/{{ hierarchy[1].id }}">{{ hierarchy[1].nom }}</a> ({{ hierarchy[1].type }})</span>
+        </div>
+        {% endif %}
+    </div>
+
+    <!-- Groupes secondaires -->
+    <div class="detail-section">
+        <h3><i class="fas fa-object-group"></i> Appartenances secondaires</h3>
+        {% if groupes %}
+        <div class="child-list">
+            {% for g in groupes %}
+            <a href="/lieux/{{ g.id }}" class="child-chip">
+                <i class="fas fa-layer-group" style="color:var(--orange);font-size:0.7rem"></i>
+                {{ g.nom }}
+            </a>
+            {% endfor %}
+        </div>
+        {% else %}
+        <p class="text-dim text-sm">Aucune appartenance secondaire</p>
+        {% endif %}
+
+        {% if membres %}
+        <h3 style="margin-top:1rem"><i class="fas fa-users"></i> Membres du groupe</h3>
+        <div class="child-list">
+            {% for m in membres %}
+            <a href="/lieux/{{ m.id }}" class="child-chip">
+                <i class="fas fa-flag" style="color:var(--yellow);font-size:0.7rem"></i>
+                {{ m.nom }}
+                {% if m.code_iso %}<span class="iso">{{ m.code_iso }}</span>{% endif %}
+            </a>
+            {% endfor %}
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Enfants -->
+{% if children %}
+<div class="detail-section" style="margin-bottom:1.5rem">
+    <h3>
+        <i class="fas fa-sitemap"></i>
+        {% if lieu.type == 'continent' %}Sous-régions{% elif lieu.type == 'sous_region' %}Pays{% elif lieu.type == 'pays' %}Régions & Villes{% else %}Lieux enfants{% endif %}
+        <span class="text-dim text-sm" style="font-weight:normal;text-transform:none;letter-spacing:0">({{ children|length }})</span>
+    </h3>
+    <div class="child-list">
+        {% for c in children %}
+        <a href="/lieux/{{ c.id }}" class="child-chip">
+            <i class="fas fa-{% if c.type == 'sous_region' %}layer-group{% elif c.type == 'pays' %}flag{% elif c.type == 'region' %}map{% else %}city{% endif %}"
+               style="color:{% if c.type == 'sous_region' %}var(--orange){% elif c.type == 'pays' %}var(--yellow){% elif c.type == 'region' %}var(--green){% else %}var(--accent){% endif %};font-size:0.7rem"></i>
+            {{ c.nom }}
+            {% if c.code_iso %}<span class="iso">{{ c.code_iso }}</span>{% endif %}
+        </a>
+        {% endfor %}
+    </div>
+</div>
+{% endif %}
+
+<!-- Entités implantées -->
+{% if acteurs_impl or initiatives_impl %}
+<div class="detail-grid">
+    {% if acteurs_impl %}
+    <div class="detail-section">
+        <h3><i class="fas fa-users"></i> Acteurs implantés <span class="text-dim text-sm" style="font-weight:normal;text-transform:none;letter-spacing:0">({{ acteurs_impl|length }})</span></h3>
+        <table class="entity-table">
+            <thead>
+                <tr><th>Acteur</th><th>Type</th><th>Rôle</th><th>Lieu précis</th></tr>
+            </thead>
+            <tbody>
+                {% for imp in acteurs_impl %}
+                <tr>
+                    <td><a href="/acteurs/{{ imp.entity_id }}">{{ imp.entity_nom }}</a></td>
+                    <td><span class="badge badge-blue">{{ imp.entity_subtype or '—' }}</span></td>
+                    <td>
+                        {% if imp.role == 'siege' %}<span class="badge badge-green">siège</span>
+                        {% elif imp.role == 'bureau' %}<span class="badge badge-yellow">bureau</span>
+                        {% else %}<span class="badge badge-dim">intervention</span>{% endif %}
+                    </td>
+                    <td class="text-dim text-sm">{{ imp.lieu_nom }} ({{ imp.lieu_type }})</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+
+    {% if initiatives_impl %}
+    <div class="detail-section">
+        <h3><i class="fas fa-lightbulb"></i> Initiatives <span class="text-dim text-sm" style="font-weight:normal;text-transform:none;letter-spacing:0">({{ initiatives_impl|length }})</span></h3>
+        <table class="entity-table">
+            <thead>
+                <tr><th>Initiative</th><th>Rôle</th><th>Lieu précis</th></tr>
+            </thead>
+            <tbody>
+                {% for imp in initiatives_impl %}
+                <tr>
+                    <td><a href="/initiatives/{{ imp.entity_id }}">{{ imp.entity_nom }}</a></td>
+                    <td><span class="badge badge-dim">{{ imp.role }}</span></td>
+                    <td class="text-dim text-sm">{{ imp.lieu_nom }} ({{ imp.lieu_type }})</td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% endif %}
+</div>
+{% elif not children %}
+<div class="detail-section">
+    <p class="text-dim">Aucune entité implantée dans ce lieu.</p>
+</div>
+{% endif %}
+
+{% endblock %}

@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Review — ActUp-DB{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <h2>Review des pages <span class="text-dim text-sm">({{ pages | length }})</span></h2>
+</div>
+
+{% if not pages %}
+<div class="card">
+    <p class="text-dim">Aucune page en attente de review.</p>
+</div>
+{% else %}
+<table>
+    <thead>
+        <tr>
+            <th>URL</th>
+            <th>Type</th>
+            <th>Extractions</th>
+            <th>Confidence</th>
+            <th>Statut</th>
+            <th>Action</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for p in pages %}
+        {% set ext = p.extracted or {} %}
+        {% set nb_a = (ext.acteurs or []) | length %}
+        {% set nb_i = (ext.initiatives or []) | length %}
+        {% set nb_r = (ext.relations or []) | length %}
+        <tr>
+            <td class="truncate"><a href="{{ p.source_url }}" target="_blank" title="{{ p.source_url }}">{{ p.source_url | truncate(60) }}</a></td>
+            <td>
+                {% if p.entity_type == 'acteur' %}
+                <span class="badge badge-blue">acteur</span>
+                {% elif p.entity_type == 'initiative' %}
+                <span class="badge badge-green">initiative</span>
+                {% elif p.entity_type == 'both' %}
+                <span class="badge badge-blue">acteur</span> <span class="badge badge-green">initiative</span>
+                {% elif p.entity_type == 'none' %}
+                <span class="badge badge-dim">aucun</span>
+                {% else %}
+                <span class="badge badge-dim">—</span>
+                {% endif %}
+            </td>
+            <td>
+                {% if nb_a %}<span class="badge badge-blue" title="{{ nb_a }} acteur(s)"><i class="fas fa-users"></i> {{ nb_a }}</span> {% endif %}
+                {% if nb_i %}<span class="badge badge-green" title="{{ nb_i }} initiative(s)"><i class="fas fa-lightbulb"></i> {{ nb_i }}</span> {% endif %}
+                {% if nb_r %}<span class="badge badge-dim" title="{{ nb_r }} relation(s)"><i class="fas fa-link"></i> {{ nb_r }}</span>{% endif %}
+                {% if not nb_a and not nb_i %}—{% endif %}
+            </td>
+            <td>
+                {% if p.confidence is not none %}
+                    {% if p.confidence >= 0.7 %}
+                    <span style="color:var(--green)">{{ '%.0f' | format(p.confidence * 100) }}%</span>
+                    {% elif p.confidence >= 0.4 %}
+                    <span style="color:var(--yellow)">{{ '%.0f' | format(p.confidence * 100) }}%</span>
+                    {% else %}
+                    <span style="color:var(--red)">{{ '%.0f' | format(p.confidence * 100) }}%</span>
+                    {% endif %}
+                {% else %}—{% endif %}
+            </td>
+            <td>
+                {% if p.status == 'extracted' %}
+                <span class="badge badge-yellow">à valider</span>
+                {% elif p.status == 'approved' %}
+                <span class="badge badge-green">approuvé</span>
+                {% elif p.status == 'rejected' %}
+                <span class="badge badge-red">rejeté</span>
+                {% else %}
+                <span class="badge badge-dim">{{ p.status }}</span>
+                {% endif %}
+            </td>
+            <td><a href="/review/{{ p.id }}" class="btn btn-outline btn-sm"><i class="fas fa-eye"></i> Voir</a></td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endif %}
+{% endblock %}

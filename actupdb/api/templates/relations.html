@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Relations — ActUp-DB{% endblock %}
+
+{% block content %}
+<div class="section-header">
+    <h2>Relations <span class="text-dim text-sm">({{ total }})</span></h2>
+</div>
+
+<form method="get" action="/relations">
+    <div class="form-row">
+        <div>
+            <label for="type">Type de lien</label>
+            <select name="type" id="type">
+                <option value="">Tous</option>
+                {% for t in types %}
+                <option value="{{ t }}" {{ 'selected' if type_filter == t }}>{{ t }}</option>
+                {% endfor %}
+            </select>
+        </div>
+        <div>
+            <label for="entity">Entités</label>
+            <select name="entity" id="entity">
+                <option value="">Toutes</option>
+                <option value="acteur-acteur" {{ 'selected' if entity_filter == 'acteur-acteur' }}>Acteur ↔ Acteur</option>
+                <option value="acteur-initiative" {{ 'selected' if entity_filter == 'acteur-initiative' }}>Acteur ↔ Initiative</option>
+                <option value="initiative-initiative" {{ 'selected' if entity_filter == 'initiative-initiative' }}>Initiative ↔ Initiative</option>
+            </select>
+        </div>
+        <div>
+            <button type="submit" class="btn btn-primary"><i class="fas fa-filter"></i> Filtrer</button>
+            <a href="/relations" class="btn btn-outline btn-sm">Effacer</a>
+        </div>
+    </div>
+</form>
+
+<table>
+    <thead>
+        <tr>
+            <th>#</th>
+            <th>Source</th>
+            <th></th>
+            <th>Lien</th>
+            <th></th>
+            <th>Cible</th>
+            <th>Note</th>
+            <th>Créé le</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for r in relations %}
+        <tr>
+            <td>{{ r.id }}</td>
+            <td>
+                <a href="/{{ r.source_type }}s/{{ r.source_id }}">{{ r.nom_source or '?' }}</a>
+                <span class="badge badge-dim" style="font-size:0.65rem">{{ r.source_type }}</span>
+            </td>
+            <td class="text-dim text-sm">{{ r.role_source or '' }}</td>
+            <td><span class="badge badge-blue">{{ r.type_lien }}</span></td>
+            <td class="text-dim text-sm">{{ r.role_target or '' }}</td>
+            <td>
+                <a href="/{{ r.target_type }}s/{{ r.target_id }}">{{ r.nom_target or '?' }}</a>
+                <span class="badge badge-dim" style="font-size:0.65rem">{{ r.target_type }}</span>
+            </td>
+            <td class="text-dim text-sm">{{ r.note or '—' }}</td>
+            <td class="text-dim">{{ r.created_at }}</td>
+        </tr>
+        {% endfor %}
+    </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,205 @@
+{% extends "base.html" %}
+{% block title %}Lieux — ActUp-DB{% endblock %}
+
+{% block content %}
+<style>
+    .lieu-tree { margin-bottom: 2rem; }
+    .lieu-tree details { margin-left: 0; }
+    .lieu-tree details details { margin-left: 1.2rem; }
+    .lieu-tree details details details { margin-left: 1.2rem; }
+    .lieu-tree summary {
+        cursor: pointer;
+        padding: 0.35rem 0.6rem;
+        border-radius: 4px;
+        font-size: 0.9rem;
+        list-style: none;
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+    }
+    .lieu-tree summary:hover { background: var(--surface2); }
+    .lieu-tree summary::before {
+        content: "\25B6";
+        font-size: 0.6rem;
+        color: var(--text-dim);
+        transition: transform 0.15s;
+        display: inline-block;
+        width: 12px;
+    }
+    .lieu-tree details[open] > summary::before { transform: rotate(90deg); }
+    .lieu-tree .tree-count {
+        font-size: 0.75rem;
+        color: var(--text-dim);
+        margin-left: auto;
+    }
+    .lieu-tree .tree-leaf {
+        padding: 0.25rem 0.6rem 0.25rem 2rem;
+        font-size: 0.85rem;
+        display: flex;
+        align-items: center;
+        gap: 0.4rem;
+    }
+    .lieu-tree .tree-leaf:hover { background: var(--surface2); border-radius: 4px; }
+
+    .type-icon {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 20px;
+        height: 20px;
+        border-radius: 4px;
+        font-size: 0.7rem;
+        flex-shrink: 0;
+    }
+    .type-icon.continent { background: rgba(248,113,113,0.2); color: var(--red); }
+    .type-icon.sous_region { background: rgba(251,146,60,0.2); color: var(--orange); }
+    .type-icon.pays { background: rgba(250,204,21,0.2); color: var(--yellow); }
+    .type-icon.region { background: rgba(74,222,128,0.2); color: var(--green); }
+    .type-icon.ville { background: rgba(108,138,255,0.2); color: var(--accent); }
+
+    .groupe-card {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        padding: 0.8rem 1rem;
+        margin-bottom: 0.6rem;
+    }
+    .groupe-card h4 { font-size: 0.95rem; margin-bottom: 0.3rem; }
+    .groupe-card .membres {
+        font-size: 0.82rem;
+        color: var(--text-dim);
+    }
+    .search-box { margin-bottom: 1.5rem; }
+</style>
+
+<div class="section-header">
+    <h2><i class="fas fa-map-marked-alt"></i> Référentiel géographique</h2>
+</div>
+
+<!-- Stats -->
+<div class="cards">
+    {% for type_name, count in stats.items() %}
+    <div class="card">
+        <div class="label">{{ type_name }}</div>
+        <div class="value accent">{{ count }}</div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Recherche -->
+<div class="search-box">
+    <form method="get" action="/lieux" class="form-row">
+        <div>
+            <label>Recherche</label>
+            <input type="text" name="search" value="{{ search }}" placeholder="Nom d'un lieu...">
+        </div>
+        <div>
+            <label>Type</label>
+            <select name="type">
+                <option value="">Tous</option>
+                <option value="continent" {{ 'selected' if type_filter == 'continent' }}>Continents</option>
+                <option value="sous_region" {{ 'selected' if type_filter == 'sous_region' }}>Sous-régions</option>
+                <option value="pays" {{ 'selected' if type_filter == 'pays' }}>Pays</option>
+                <option value="region" {{ 'selected' if type_filter == 'region' }}>Régions</option>
+                <option value="ville" {{ 'selected' if type_filter == 'ville' }}>Villes</option>
+            </select>
+        </div>
+        <div>
+            <label>&nbsp;</label>
+            <button type="submit" class="btn btn-primary"><i class="fas fa-search"></i> Chercher</button>
+        </div>
+        {% if search or type_filter %}
+        <div>
+            <label>&nbsp;</label>
+            <a href="/lieux" class="btn btn-outline">Réinitialiser</a>
+        </div>
+        {% endif %}
+    </form>
+</div>
+
+{% if results is not none %}
+<!-- Résultats de recherche -->
+<h3 style="margin-bottom:0.8rem">
+    {% if search %}Résultats pour « {{ search }} »{% else %}{{ type_filter }}{% endif %}
+    <span class="text-dim text-sm">({{ results|length }})</span>
+</h3>
+<table>
+    <thead>
+        <tr>
+            <th>Nom</th>
+            <th>Type</th>
+            <th>Code ISO</th>
+            <th>Coordonnées</th>
+        </tr>
+    </thead>
+    <tbody>
+        {% for r in results %}
+        <tr>
+            <td><a href="/lieux/{{ r.id }}">{{ r.nom }}</a></td>
+            <td><span class="type-icon {{ r.type }}"><i class="fas fa-{% if r.type == 'continent' %}globe{% elif r.type == 'sous_region' %}layer-group{% elif r.type == 'pays' %}flag{% elif r.type == 'region' %}map{% else %}city{% endif %}"></i></span> {{ r.type }}</td>
+            <td class="mono">{{ r.code_iso or '—' }}</td>
+            <td class="text-dim text-sm">{% if r.latitude %}{{ "%.2f"|format(r.latitude) }}, {{ "%.2f"|format(r.longitude) }}{% else %}—{% endif %}</td>
+        </tr>
+        {% endfor %}
+        {% if results|length == 0 %}
+        <tr><td colspan="4" class="text-dim">Aucun résultat</td></tr>
+        {% endif %}
+    </tbody>
+</table>
+
+{% else %}
+<!-- Arborescence -->
+<div style="display:grid; grid-template-columns: 1fr 1fr; gap: 2rem;">
+    <div>
+        <h3 style="margin-bottom:0.8rem"><i class="fas fa-sitemap"></i> Arborescence</h3>
+        <div class="lieu-tree" style="background:var(--surface); border:1px solid var(--border); border-radius:10px; padding:1rem;">
+            {% for continent in tree %}
+            <details>
+                <summary>
+                    <span class="type-icon continent"><i class="fas fa-globe"></i></span>
+                    <a href="/lieux/{{ continent.id }}">{{ continent.nom }}</a>
+                    <span class="tree-count">{{ continent.children|length }} sous-régions</span>
+                </summary>
+                {% for sr in continent.children %}
+                <details style="margin-left:1.2rem">
+                    <summary>
+                        <span class="type-icon sous_region"><i class="fas fa-layer-group"></i></span>
+                        <a href="/lieux/{{ sr.id }}">{{ sr.nom }}</a>
+                        <span class="tree-count">{{ sr.children|length }} pays</span>
+                    </summary>
+                    {% for pays in sr.children %}
+                    <div class="tree-leaf">
+                        <span class="type-icon pays"><i class="fas fa-flag"></i></span>
+                        <a href="/lieux/{{ pays.id }}">{{ pays.nom }}</a>
+                        {% if pays.code_iso %}<span class="text-dim text-sm">{{ pays.code_iso }}</span>{% endif %}
+                    </div>
+                    {% endfor %}
+                    {% if sr.children|length == 0 %}
+                    <div class="tree-leaf text-dim">Aucun pays</div>
+                    {% endif %}
+                </details>
+                {% endfor %}
+            </details>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div>
+        <h3 style="margin-bottom:0.8rem"><i class="fas fa-object-group"></i> Zones transversales (lieu_groupe)</h3>
+        {% for g in groupes %}
+        <div class="groupe-card">
+            <h4>
+                <span class="type-icon sous_region"><i class="fas fa-layer-group"></i></span>
+                <a href="/lieux/{{ g.id }}">{{ g.nom }}</a>
+            </h4>
+            <div class="membres">{{ g.nb_membres }} pays membre{{ 's' if g.nb_membres > 1 }}</div>
+        </div>
+        {% endfor %}
+        {% if groupes|length == 0 %}
+        <p class="text-dim">Aucun groupe transversal défini.</p>
+        {% endif %}
+    </div>
+</div>
+{% endif %}
+
+{% endblock %}
